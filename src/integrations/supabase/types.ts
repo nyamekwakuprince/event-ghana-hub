@@ -429,6 +429,7 @@ export type Database = {
           buyer_email: string
           buyer_name: string
           buyer_phone: string | null
+          check_in_count: number
           code: string | null
           created_at: string
           event_id: string
@@ -446,6 +447,7 @@ export type Database = {
           buyer_email: string
           buyer_name: string
           buyer_phone?: string | null
+          check_in_count?: number
           code?: string | null
           created_at?: string
           event_id: string
@@ -463,6 +465,7 @@ export type Database = {
           buyer_email?: string
           buyer_name?: string
           buyer_phone?: string | null
+          check_in_count?: number
           code?: string | null
           created_at?: string
           event_id?: string
@@ -534,6 +537,10 @@ export type Database = {
     }
     Functions: {
       accept_invite: { Args: { _token: string }; Returns: string }
+      check_in_ticket: {
+        Args: { p_event_id: string; p_ticket_code: string }
+        Returns: Json
+      }
       decline_invite: { Args: { _token: string }; Returns: boolean }
       delete_org_test_data: { Args: { org_id: string }; Returns: Json }
       expire_pending_orders: { Args: never; Returns: number }
@@ -627,6 +634,7 @@ export type Database = {
           buyer_email: string
           buyer_name: string
           buyer_phone: string | null
+          check_in_count: number
           code: string | null
           created_at: string
           event_id: string
