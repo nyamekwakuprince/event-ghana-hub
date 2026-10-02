@@ -1,5 +1,4 @@
 import { jsPDF } from "jspdf";
-import QRCode from "qrcode";
 
 export type TicketPdfData = {
   eventTitle: string;
@@ -16,6 +15,10 @@ export type TicketPdfData = {
 };
 
 export async function downloadTicketPdf(ticket: TicketPdfData, fileName = `${ticket.ticketCode}.pdf`) {
+  if (typeof window === "undefined") {
+    throw new Error("Ticket PDFs can only be generated in a browser.");
+  }
+  const { default: QRCode } = await import("qrcode");
   const pdf = new jsPDF({ unit: "pt", format: "a4" });
   const pageWidth = pdf.internal.pageSize.getWidth();
   const pageHeight = pdf.internal.pageSize.getHeight();

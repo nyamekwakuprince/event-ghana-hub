@@ -1,6 +1,6 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
-import QRCode from "qrcode";
 import { useEffect, useState } from "react";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { downloadTicketPdf, type TicketPdfData } from "@/lib/ticket-pdf";
@@ -29,7 +29,15 @@ function TicketConfirmationPage() {
         const matchingTicket = found?.ticketCode === ticketCode ? found : null;
         setTicket(matchingTicket);
         if (matchingTicket) {
-          void QRCode.toDataURL(matchingTicket.ticketCode, { width: 300, margin: 1 }).then(setQr);
+          void import("qrcode")
+            .then(({ default: QRCode }) =>
+              QRCode.toDataURL(matchingTicket.ticketCode, { width: 300, margin: 1 }),
+            )
+            .then(setQr)
+            .catch((error: unknown) => {
+              console.error("[ticket] QR code generation failed", error);
+              toast.error("Could not generate the ticket QR code. Please try downloading the ticket PDF.");
+            });
         }
       } catch {
         setTicket(null);
