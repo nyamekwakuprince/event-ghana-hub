@@ -13,5 +13,37 @@ function PublicEventsPage() {
 
   if (!organization.data) return <PublicPage eyebrow="Events" title="Events" text="This organizer is not available." icon={CalendarDays} />;
   const org = organization.data;
-  return <div className="mx-auto w-full max-w-6xl px-5 py-10 sm:py-14"><h1 className="font-display text-3xl font-semibold text-foreground">Upcoming experiences</h1><div className="org-event-grid mt-6">{events.data?.map((event) => <PublicEventCard key={event.id} event={event} href={{ to: "/o/$slug/events/$eventSlug", params: { slug, eventSlug: event.slug } }} photoCount={event.photoCount} fallbackImage={org.logo_url} />)}</div></div>;
+  const publicEvents = events.data ?? [];
+  const now = Date.now();
+  const upcomingEvents = publicEvents.filter((event) => new Date(event.ends_at).getTime() >= now);
+  const pastEvents = publicEvents.filter((event) => new Date(event.ends_at).getTime() < now).reverse();
+  const renderCards = (items: typeof publicEvents) => (
+    <div className="org-event-grid">{items.map((event) => <PublicEventCard key={event.id} event={event} href={{ to: "/o/$slug/events/$eventSlug", params: { slug, eventSlug: event.slug } }} photoCount={event.photoCount} fallbackImage={org.logo_url} />)}</div>
+  );
+
+  return (
+    <div className="mx-auto w-full max-w-6xl px-5 py-10 sm:px-8 sm:py-14">
+      <h1 className="font-display text-3xl font-semibold text-foreground">Events</h1>
+      {events.isLoading ? (
+        <p className="mt-8 text-sm text-muted-foreground">Loading events...</p>
+      ) : (
+        <>
+          <section className="mt-8" aria-labelledby="upcoming-events-heading">
+            <div className="mb-5 flex items-center justify-between gap-3">
+              <h2 id="upcoming-events-heading" className="font-display text-2xl font-semibold text-foreground">Upcoming events</h2>
+              <span className="text-sm text-muted-foreground">{upcomingEvents.length}</span>
+            </div>
+            {upcomingEvents.length ? renderCards(upcomingEvents) : <p className="py-6 text-sm text-muted-foreground">No upcoming events yet.</p>}
+          </section>
+          <section className="mt-14" aria-labelledby="past-events-heading">
+            <div className="mb-5 flex items-center justify-between gap-3">
+              <h2 id="past-events-heading" className="font-display text-2xl font-semibold text-foreground">Past events</h2>
+              <span className="text-sm text-muted-foreground">{pastEvents.length}</span>
+            </div>
+            {pastEvents.length ? renderCards(pastEvents) : <p className="py-6 text-sm text-muted-foreground">No past events yet.</p>}
+          </section>
+        </>
+      )}
+    </div>
+  );
 }

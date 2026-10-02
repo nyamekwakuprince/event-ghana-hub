@@ -31,7 +31,6 @@ type TicketRecord = {
 type RosterRow = TicketRecord & {
   event_title: string;
   event_starts_at: string;
-  event_ends_at: string;
   event_venue: string | null;
   ticket_tier_name: string;
   ticket_price: number;
@@ -51,7 +50,7 @@ export function TicketsPage({ initialFilter = "all" }: { initialFilter?: StatusF
     queryKey: ["attendee-events", org?.id],
     enabled: !!org?.id,
     queryFn: async () => {
-      const { data, error } = await supabase.from("events").select("id, title, starts_at, ends_at, venue").eq("organization_id", org!.id).order("starts_at", { ascending: false });
+      const { data, error } = await supabase.from("events").select("id, title, starts_at, venue").eq("organization_id", org!.id).order("starts_at", { ascending: false });
       if (error) throw error;
       return data ?? [];
     },
@@ -106,7 +105,6 @@ export function TicketsPage({ initialFilter = "all" }: { initialFilter?: StatusF
         ...ticket,
         event_title: event?.title ?? "Event",
         event_starts_at: event?.starts_at ?? "",
-        event_ends_at: event?.ends_at ?? "",
         event_venue: event?.venue ?? null,
         ticket_tier_name: tier?.name ?? "Ticket",
         ticket_price: Number(tier?.price ?? 0),
@@ -149,7 +147,6 @@ export function TicketsPage({ initialFilter = "all" }: { initialFilter?: StatusF
       eventTitle: ticket.event_title,
       venue: ticket.event_venue,
       startsAt: ticket.event_starts_at,
-      endsAt: ticket.event_ends_at,
       buyerName: ticket.buyer_name,
       buyerEmail: ticket.buyer_email,
       buyerPhone: ticket.buyer_phone,

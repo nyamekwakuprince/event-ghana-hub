@@ -15,7 +15,7 @@ function OverviewPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("events")
-        .select("id, title, status, starts_at, deleted_at")
+        .select("id, title, status, ends_at, deleted_at")
         .eq("organization_id", org!.id);
       if (error) throw error;
       const events = data ?? [];
@@ -56,11 +56,15 @@ function OverviewPage() {
   });
 
   const events = summary.data?.events ?? [];
+  const upcomingEvents = events.filter((event) => event.deleted_at === null && new Date(event.ends_at).getTime() >= Date.now());
+  const publishedUpcoming = upcomingEvents.filter((event) => event.status === "published").length;
+  const draftUpcoming = upcomingEvents.filter((event) => event.status === "draft").length;
   const cards = [
     {
       label: "Upcoming events",
-      value: summary.isLoading ? "—" : String(events.filter((event) => event.status === "published" && event.deleted_at === null && new Date(event.starts_at).getTime() >= Date.now()).length),
-      to: "/dashboard/events" as const,
+      value: summary.isLoading ? "—" : String(upcomingEvents.length),
+      detail: summary.isLoading ? "Loading status counts" : `${publishedUpcoming} published · ${draftUpcoming} ${draftUpcoming === 1 ? "draft" : "drafts"}`,
+      to: "/dashboard/events/upcoming" as const,
       icon: CalendarDays,
     },
     { label: "Attendees", value: summary.isLoading ? "—" : String(summary.data?.validAttendeeCount ?? 0), to: "/dashboard/tickets" as const, icon: Users },
@@ -72,13 +76,14 @@ function OverviewPage() {
       <DashboardHeader eyebrow="Overview" title="Good to see you" />
       <DashboardContent>
         <div className="grid gap-4 md:grid-cols-3">
-          {cards.map(({ label, value, to, icon: Icon }) => (
+          {cards.map(({ label, value, detail, to, icon: Icon }) => (
             <Link key={label} to={to} className="group block rounded-xl border border-border bg-card p-5 text-card-foreground shadow-soft transition duration-200 hover:-translate-y-1 hover:border-primary/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary">
               <div className="flex items-center justify-between text-muted-foreground">
                 <p className="text-sm font-medium">{label}</p>
                 <Icon className="size-5 text-primary" />
               </div>
               <p className="mt-6 font-display text-3xl font-semibold">{value}</p>
+              {detail && <p className="mt-2 text-xs text-muted-foreground">{detail}</p>}
               <p className="mt-2 flex items-center gap-1 text-xs font-semibold text-primary">View <ArrowRight className="size-3.5 transition-transform group-hover:translate-x-1" /></p>
             </Link>
           ))}

@@ -1,10 +1,17 @@
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
-import { Search, Share2, Ticket } from "lucide-react";
-import { useEffect } from "react";
+import { Copy, Menu, MessageCircle, Search, Share2, Ticket, X } from "lucide-react";
+import { useEffect, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { brandStyle, publicLogoUrl, usePublicOrg } from "@/lib/org";
 import { supabase } from "@/integrations/supabase/client";
 
@@ -18,29 +25,52 @@ function PublicOrganizationLayout() {
   const organization = usePublicOrg(slug);
   const org = organization.data;
   const logoUrl = publicLogoUrl(org?.logo_url);
+  const [logoFailed, setLogoFailed] = useState(false);
+  const [mobileSearchOpen, setMobileSearchOpen] = useState(false);
   usePublicMetadata(org?.name ?? "EventHub", logoUrl);
+  useEffect(() => setLogoFailed(false), [logoUrl]);
 
   if (organization.isLoading) return <div className="flex min-h-screen items-center justify-center text-sm text-muted-foreground">Loading organization...</div>;
   if (organization.isError || !org) return <div className="flex min-h-screen items-center justify-center px-4 text-center text-sm text-muted-foreground">This organization is not available.</div>;
 
   return (
     <div className="org-themed min-h-screen bg-background" style={brandStyle(org.brand_palette)}>
-      <header className="org-header border-b border-border/60 bg-card/80 px-4 py-5 sm:px-8">
-        <div className="mx-auto flex max-w-5xl flex-wrap items-center gap-x-4 gap-y-2">
-          <Link to="/o/$slug" params={{ slug }} className="mr-auto flex items-center gap-2 font-display text-xl font-semibold text-foreground">
-            {logoUrl && <img src={logoUrl} alt="" className="size-8 rounded-md object-cover" />}
-            {org.name}
+      <header className="org-header border-b border-border/60 bg-card/95 px-4 py-3 sm:px-8">
+        <div className="mx-auto grid w-full max-w-7xl grid-cols-[minmax(0,1fr)_auto_auto_auto] items-center gap-x-2 gap-y-3 lg:grid-cols-[auto_minmax(0,1fr)_minmax(15rem,20rem)_auto] lg:gap-x-6">
+          <Link to="/o/$slug" params={{ slug }} className="col-start-1 row-start-1 flex min-w-0 items-center gap-2 font-display text-lg font-semibold text-foreground lg:col-start-1 lg:text-xl">
+            {logoUrl && !logoFailed ? (
+              <img src={logoUrl} alt="" onError={() => setLogoFailed(true)} className="size-9 shrink-0 rounded-md object-cover" />
+            ) : (
+              <span aria-hidden="true" className="flex size-9 shrink-0 items-center justify-center rounded-md bg-accent text-sm font-bold text-foreground">{org.name.trim().charAt(0).toUpperCase() || "U"}</span>
+            )}
+            <span className="sr-only lg:not-sr-only lg:truncate">{org.name}</span>
           </Link>
-          <nav className="order-3 flex w-full flex-wrap items-center gap-1 sm:gap-2 lg:order-none lg:w-auto">
-            <Link to="/o/$slug" params={{ slug }} activeOptions={{ exact: true }} activeProps={{ className: "org-public-active" }} className="rounded-md px-3 py-2 text-sm font-medium text-foreground hover:bg-secondary">Home</Link>
-            <Link to="/o/$slug/events" params={{ slug }} activeProps={{ className: "org-public-active" }} className="rounded-md px-3 py-2 text-sm font-medium text-foreground hover:bg-secondary">Events</Link>
-            <Link to="/o/$slug/gallery" params={{ slug }} activeProps={{ className: "org-public-active" }} className="hidden rounded-md px-3 py-2 text-sm font-medium text-foreground hover:bg-secondary sm:block">Gallery</Link>
-            <form action={`/o/${encodeURIComponent(slug)}/search`} method="get" role="search" aria-label="Search organizer events" className="org-nav-search ml-1 flex min-w-0 flex-1 items-center gap-1 sm:flex-none">
-              <Input name="q" type="search" required placeholder="Search events" aria-label="Search events by title" className="org-nav-search-input h-9 min-w-0 sm:w-40" />
-              <Button type="submit" variant="outline" size="icon" aria-label="Search events" title="Search events"><Search /></Button>
-            </form>
+          <nav className="hidden min-w-0 items-center justify-center gap-1 overflow-x-auto sm:gap-2 lg:col-start-2 lg:row-start-1 lg:flex">
+            <Link to="/o/$slug" params={{ slug }} activeOptions={{ exact: true }} activeProps={{ className: "org-public-active" }} className="whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium text-foreground hover:bg-secondary">Home</Link>
+            <Link to="/o/$slug/events" params={{ slug }} activeProps={{ className: "org-public-active" }} className="whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium text-foreground hover:bg-secondary">Events</Link>
+            <Link to="/o/$slug/gallery" params={{ slug }} activeProps={{ className: "org-public-active" }} className="whitespace-nowrap rounded-md px-3 py-2 text-sm font-medium text-foreground hover:bg-secondary">Gallery</Link>
           </nav>
-          <div className="flex gap-2"><ShareButton label="Copy link" /><WhatsAppButton /></div>
+          <form action={`/o/${encodeURIComponent(slug)}/search`} method="get" role="search" aria-label="Search organizer events" className={`org-nav-search ${mobileSearchOpen ? "block" : "hidden"} col-span-4 row-start-2 min-w-0 lg:col-start-3 lg:col-span-1 lg:row-start-1 lg:block`}>
+            <Input id="organizer-event-search" name="q" type="search" required placeholder="Search events" aria-label="Search events by title" autoFocus={mobileSearchOpen} className="org-nav-search-input h-10 w-full rounded-full" onKeyDown={(event) => { if (event.key === "Escape") setMobileSearchOpen(false); }} />
+          </form>
+          <div className="col-start-3 row-start-1 justify-self-end lg:col-start-4 lg:row-start-1">
+            <ShareMenu />
+          </div>
+          <Button type="button" variant="ghost" size="icon" aria-label={mobileSearchOpen ? "Close search" : "Open search"} aria-expanded={mobileSearchOpen} aria-controls="organizer-event-search" onClick={() => setMobileSearchOpen((open) => !open)} className="col-start-2 row-start-1 justify-self-end lg:hidden">
+            {mobileSearchOpen ? <X /> : <Search />}
+          </Button>
+          <div className="col-start-4 row-start-1 justify-self-end lg:hidden">
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button type="button" variant="ghost" size="icon" aria-label="Open navigation menu" title="Menu"><Menu /></Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="min-w-44">
+                <DropdownMenuItem asChild><Link to="/o/$slug" params={{ slug }}>Home</Link></DropdownMenuItem>
+                <DropdownMenuItem asChild><Link to="/o/$slug/events" params={{ slug }}>Events</Link></DropdownMenuItem>
+                <DropdownMenuItem asChild><Link to="/o/$slug/gallery" params={{ slug }}>Gallery</Link></DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          </div>
         </div>
       </header>
       <main><Outlet /></main>
@@ -118,6 +148,41 @@ export function ShareButton({ label = "Share" }: { label?: string }) {
     await navigator.clipboard.writeText(url);
   }
   return <Button type="button" variant="outline" size="sm" onClick={share}><Share2 />{label}</Button>;
+}
+
+function ShareMenu() {
+  async function copyCurrentLink() {
+    try {
+      await navigator.clipboard.writeText(window.location.href);
+      toast.success("Link copied");
+    } catch {
+      toast.error("Could not copy link");
+    }
+  }
+
+  function shareOnWhatsApp() {
+    window.open(`https://wa.me/?text=${encodeURIComponent(`${document.title} ${window.location.href}`)}`, "_blank", "noopener,noreferrer");
+  }
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button type="button" variant="ghost" size="icon" aria-label="Share this page" title="Share">
+          <Share2 />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-44">
+        <DropdownMenuItem onSelect={() => void copyCurrentLink()}>
+          <Copy />
+          Copy link
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={shareOnWhatsApp}>
+          <MessageCircle />
+          Share on WhatsApp
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 }
 
 export function WhatsAppButton() {

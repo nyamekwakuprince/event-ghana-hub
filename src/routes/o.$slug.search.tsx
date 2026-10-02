@@ -28,8 +28,8 @@ function PublicEventSearchPage() {
     ? (events.data ?? []).filter((event) => event.title.toLocaleLowerCase().includes(normalizedQuery))
     : [];
   const now = Date.now();
-  const upcoming = matchingEvents.filter((event) => new Date(event.starts_at).getTime() >= now);
-  const past = matchingEvents.filter((event) => new Date(event.starts_at).getTime() < now).reverse();
+  const upcoming = matchingEvents.filter((event) => new Date(event.ends_at).getTime() >= now);
+  const past = matchingEvents.filter((event) => new Date(event.ends_at).getTime() < now).reverse();
   return (
     <div className="mx-auto w-full max-w-6xl px-5 py-10 sm:py-14">
       <header className="org-search-heading">

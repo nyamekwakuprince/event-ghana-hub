@@ -10,7 +10,6 @@ import {
   RotateCcw,
   Sparkles,
   Trash2,
-  Upload,
   X,
 } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -66,8 +65,6 @@ type Tier = {
   price: string;
   quantity: string;
   admits_per_ticket: string;
-  sales_start: string;
-  sales_end: string;
 };
 
 const emptyTier = (): Tier => ({
@@ -75,44 +72,45 @@ const emptyTier = (): Tier => ({
   price: "0",
   quantity: "100",
   admits_per_ticket: "1",
-  sales_start: "",
-  sales_end: "",
 });
 
 export function EventsSummaryPage() {
   const { org, role, loading } = useMyOrg();
-  const queryClient = useQueryClient();
-  const [showForm, setShowForm] = useState(false);
   const canManage = role === "org_owner" || role === "org_member";
   const events = useQuery({
     queryKey: ["organization-event-summary", org?.id],
     enabled: !!org?.id,
     queryFn: async () => {
-      const { data, error } = await supabase.from("events").select("starts_at").eq("organization_id", org!.id).is("deleted_at", null);
+      const { data, error } = await supabase.from("events").select("ends_at, status").eq("organization_id", org!.id).is("deleted_at", null);
       if (error) throw error;
       const now = Date.now();
       const rows = data ?? [];
-      return { upcoming: rows.filter((event) => new Date(event.starts_at).getTime() >= now).length, past: rows.filter((event) => new Date(event.starts_at).getTime() < now).length };
+      const publishedEvents = rows.filter((event) => event.status === "published");
+      const upcomingEvents = publishedEvents.filter((event) => new Date(event.ends_at).getTime() >= now);
+      return {
+        upcoming: upcomingEvents.length,
+        allDrafts: rows.filter((event) => event.status === "draft").length,
+        past: publishedEvents.filter((event) => new Date(event.ends_at).getTime() < now).length,
+      };
     },
   });
   if (loading || !org) return <DashboardContent><p className="text-sm text-muted-foreground">Loading events...</p></DashboardContent>;
   return <>
-    <DashboardHeader eyebrow="Events" title="Event overview">{canManage && <Button onClick={() => setShowForm(true)}><Plus />New event</Button>}</DashboardHeader>
+    <DashboardHeader eyebrow="Events" title="Event overview">{canManage && <Button asChild><Link to="/dashboard/events/new"><Plus />New event</Link></Button>}</DashboardHeader>
     <DashboardContent>
-      {showForm && <EventForm orgId={org.id} event={null} onClose={() => setShowForm(false)} onSaved={() => { setShowForm(false); void queryClient.invalidateQueries({ queryKey: ["organization-event-summary", org.id] }); }} />}
-      <div className="grid gap-5 md:grid-cols-2">
+      <div className="grid gap-5 md:grid-cols-2 xl:grid-cols-3">
         <Link to="/dashboard/events/upcoming" className="group block rounded-2xl border border-border bg-card p-6 text-card-foreground shadow-soft transition hover:-translate-y-1 hover:border-primary/40 hover:shadow-md sm:p-8"><div className="flex items-start justify-between"><div><p className="text-sm font-medium text-muted-foreground">Upcoming events</p><p className="mt-5 font-display text-4xl font-semibold">{events.isLoading ? "—" : events.data?.upcoming ?? 0}</p><p className="mt-3 flex items-center gap-1 text-sm font-semibold text-primary">View events <ArrowLeft className="size-4 rotate-180 transition-transform group-hover:translate-x-1" /></p></div><CalendarDays className="size-7 text-primary" /></div></Link>
         <Link to="/dashboard/events/past" className="group block rounded-2xl border border-border bg-card p-6 text-card-foreground shadow-soft transition hover:-translate-y-1 hover:border-primary/40 hover:shadow-md sm:p-8"><div className="flex items-start justify-between"><div><p className="text-sm font-medium text-muted-foreground">Past events</p><p className="mt-5 font-display text-4xl font-semibold">{events.isLoading ? "—" : events.data?.past ?? 0}</p><p className="mt-3 flex items-center gap-1 text-sm font-semibold text-primary">View events <ArrowLeft className="size-4 rotate-180 transition-transform group-hover:translate-x-1" /></p></div><Clock3 className="size-7 text-primary" /></div></Link>
+        <Link to="/dashboard/events/drafts" className="group block rounded-2xl border border-border bg-card p-6 text-card-foreground shadow-soft transition hover:-translate-y-1 hover:border-primary/40 hover:shadow-md sm:p-8"><div className="flex items-start justify-between"><div><p className="text-sm font-medium text-muted-foreground">Drafts</p><p className="mt-5 font-display text-4xl font-semibold">{events.isLoading ? "—" : events.data?.allDrafts ?? 0}</p><p className="mt-3 flex items-center gap-1 text-sm font-semibold text-primary">View drafts <ArrowLeft className="size-4 rotate-180 transition-transform group-hover:translate-x-1" /></p></div><Edit3 className="size-7 text-primary" /></div></Link>
       </div>
     </DashboardContent>
   </>;
 }
 
-export function EventsListPage({ filter }: { filter: "upcoming" | "past" | "trash" }) {
+export function EventsListPage({ filter }: { filter: "upcoming" | "past" | "drafts" | "trash" }) {
   const { org, role, loading } = useMyOrg();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
-  const [showForm, setShowForm] = useState(false);
   const [confirmDelete, setConfirmDelete] = useState<EventRecord | null>(null);
   const canManage = role === "org_owner" || role === "org_member";
   const events = useQuery({
@@ -123,7 +121,15 @@ export function EventsListPage({ filter }: { filter: "upcoming" | "past" | "tras
       if (filter === "trash") query = query.not("deleted_at", "is", null);
       else {
         query = query.is("deleted_at", null);
-        query = filter === "upcoming" ? query.gte("starts_at", new Date().toISOString()) : query.lt("starts_at", new Date().toISOString());
+        if (filter === "drafts") query = query.eq("status", "draft");
+        else {
+          const now = new Date().toISOString();
+          query = query.eq("status", "published");
+          query =
+            filter === "upcoming"
+              ? query.gte("ends_at", now)
+              : query.lt("ends_at", now);
+        }
       }
       const { data, error } = await query.order(filter === "trash" ? "deleted_at" : "starts_at", { ascending: filter === "upcoming" });
       if (error) throw error;
@@ -138,17 +144,93 @@ export function EventsListPage({ filter }: { filter: "upcoming" | "past" | "tras
     onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["organization-events", org?.id] }); void queryClient.invalidateQueries({ queryKey: ["organization-event-summary", org?.id] }); setConfirmDelete(null); },
     onError: (error: Error) => toast.error(error.message),
   });
+  const publishEvent = useMutation({
+    mutationFn: async (eventId: string) => {
+      if (!org) throw new Error("Organization not found");
+      const { count, error: tiersError } = await supabase
+        .from("ticket_tiers")
+        .select("id", { count: "exact", head: true })
+        .eq("event_id", eventId);
+      if (tiersError) throw tiersError;
+      if (!count) throw new Error("Add at least one ticket tier before publishing.");
+      const { error } = await supabase
+        .from("events")
+        .update({ status: "published" })
+        .eq("id", eventId)
+        .eq("organization_id", org.id)
+        .eq("status", "draft")
+        .is("deleted_at", null);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["organization-events", org?.id] });
+      void queryClient.invalidateQueries({ queryKey: ["organization-event-summary", org?.id] });
+      toast.success("Event published");
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
+  const permanentlyDeleteEvent = useMutation({
+    mutationFn: async (eventId: string) => {
+      if (!org) throw new Error("Organization not found");
+      const [ticketsResult, ordersResult] = await Promise.all([
+        supabase.from("tickets").select("id", { count: "exact", head: true }).eq("event_id", eventId),
+        supabase.from("orders").select("id", { count: "exact", head: true }).eq("event_id", eventId),
+      ]);
+      if (ticketsResult.error) throw ticketsResult.error;
+      if (ordersResult.error) throw ordersResult.error;
+      if ((ticketsResult.count ?? 0) > 0 || (ordersResult.count ?? 0) > 0) {
+        throw new Error("This event has ticket or order history and cannot be permanently deleted.");
+      }
+      const { data, error } = await supabase
+        .from("events")
+        .delete()
+        .eq("id", eventId)
+        .eq("organization_id", org.id)
+        .not("deleted_at", "is", null)
+        .select("id")
+        .maybeSingle();
+      if (error?.code === "23503") {
+        throw new Error("This event has ticket or order history and cannot be permanently deleted.");
+      }
+      if (error) throw error;
+      if (!data) throw new Error("This event is no longer in Trash.");
+    },
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ queryKey: ["organization-events", org?.id] });
+      void queryClient.invalidateQueries({ queryKey: ["organization-event-summary", org?.id] });
+      setConfirmDelete(null);
+      toast.success("Event permanently deleted");
+    },
+    onError: (error: Error) => toast.error(error.message),
+  });
   if (loading || !org) return <DashboardContent><p className="text-sm text-muted-foreground">Loading events...</p></DashboardContent>;
-  const title = filter === "upcoming" ? "Upcoming events" : filter === "past" ? "Past events" : "Deleted events";
+  const title = filter === "upcoming" ? "Upcoming events" : filter === "past" ? "Past events" : filter === "drafts" ? "Draft events" : "Deleted events";
+  const eventRows = events.data ?? [];
+  const publishedUpcoming = eventRows.filter((event) => event.status === "published");
+  const draftUpcoming = eventRows.filter((event) => event.status === "draft");
+  const renderEventCards = (rows: EventRecord[]) => (
+    <div className="grid items-stretch gap-4 sm:grid-cols-2 lg:grid-cols-3">{rows.map((event) => <EventCard key={event.id} event={event} trash={filter === "trash"} canManage={canManage} canPublish={filter === "drafts"} publishPending={publishEvent.isPending} onOpen={() => navigate({ to: "/dashboard/events/$eventId", params: { eventId: event.id } })} onEdit={() => navigate({ to: "/dashboard/events/$eventId/edit", params: { eventId: event.id } })} onTrash={() => setConfirmDelete(event)} onPublish={() => publishEvent.mutate(event.id)} onUpdate={(values) => updateEvent.mutate({ id: event.id, values })} />)}</div>
+  );
   return <>
-    <DashboardHeader eyebrow="Events" title={title}><div className="flex gap-2"><Link to="/dashboard/events" className="inline-flex h-9 items-center gap-2 rounded-md border border-input px-3 text-sm font-medium"><ArrowLeft className="size-4" />Event summary</Link>{filter !== "trash" && canManage && <Button onClick={() => { setShowForm(true); }}><Plus />New event</Button>}</div></DashboardHeader>
+    <DashboardHeader eyebrow="Events" title={title}><div className="flex gap-2"><Link to="/dashboard/events" className="inline-flex h-9 items-center gap-2 rounded-md border border-input px-3 text-sm font-medium"><ArrowLeft className="size-4" />Event summary</Link>{filter !== "trash" && canManage && <Button asChild><Link to="/dashboard/events/new"><Plus />New event</Link></Button>}</div></DashboardHeader>
     <DashboardContent>
-      {showForm && <EventForm orgId={org.id} event={null} onClose={() => setShowForm(false)} onSaved={() => { setShowForm(false); void queryClient.invalidateQueries({ queryKey: ["organization-events", org.id] }); void queryClient.invalidateQueries({ queryKey: ["organization-event-summary", org.id] }); }} />}
       {events.isLoading && <p className="text-sm text-muted-foreground">Loading events...</p>}
-      {!events.isLoading && events.data?.length === 0 && <EmptyEvents trash={filter === "trash"} onCreate={() => setShowForm(true)} />}
-      <div className="grid items-stretch gap-4 md:grid-cols-2 xl:grid-cols-3">{events.data?.map((event) => <EventCard key={event.id} event={event} trash={filter === "trash"} canManage={canManage} onOpen={() => navigate({ to: "/dashboard/events/$eventId", params: { eventId: event.id } })} onEdit={() => navigate({ to: "/dashboard/events/$eventId/edit", params: { eventId: event.id } })} onTrash={() => setConfirmDelete(event)} onUpdate={(values) => updateEvent.mutate({ id: event.id, values })} />)}</div>
+      {!events.isLoading && events.data?.length === 0 && <EmptyEvents trash={filter === "trash"} drafts={filter === "drafts"} onCreate={() => void navigate({ to: "/dashboard/events/new" })} />}
+      {filter === "upcoming" && !events.isLoading && eventRows.length > 0 ? (
+        <div className="space-y-8">
+          {[
+            { title: "Published", rows: publishedUpcoming },
+            { title: "Drafts", rows: draftUpcoming },
+          ].map(({ title: sectionTitle, rows }) => (
+            <section key={sectionTitle} className="space-y-3">
+              <div className="flex items-center gap-2"><h2 className="font-display text-xl font-semibold">{sectionTitle}</h2><span className="text-sm text-muted-foreground">{rows.length}</span></div>
+              {rows.length > 0 ? renderEventCards(rows) : <p className="text-sm text-muted-foreground">No {sectionTitle.toLowerCase()} upcoming events.</p>}
+            </section>
+          ))}
+        </div>
+      ) : filter !== "upcoming" ? renderEventCards(eventRows) : null}
     </DashboardContent>
-    <AlertDialog open={!!confirmDelete} onOpenChange={(open) => { if (!open && !updateEvent.isPending) setConfirmDelete(null); }}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Move event to trash?</AlertDialogTitle><AlertDialogDescription>{confirmDelete?.title} will be hidden from the public site and can be restored from Trash for 30 days.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel disabled={updateEvent.isPending}>Cancel</AlertDialogCancel><AlertDialogAction disabled={updateEvent.isPending} onClick={(event) => { event.preventDefault(); if (confirmDelete) updateEvent.mutate({ id: confirmDelete.id, values: { deleted_at: new Date().toISOString() } }); }}>{updateEvent.isPending ? "Moving..." : "Move to trash"}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
+    <AlertDialog open={!!confirmDelete} onOpenChange={(open) => { if (!open && !updateEvent.isPending && !permanentlyDeleteEvent.isPending) setConfirmDelete(null); }}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>{filter === "trash" ? "Delete event permanently?" : "Move event to trash?"}</AlertDialogTitle><AlertDialogDescription>{filter === "trash" ? `${confirmDelete?.title} will be permanently deleted. Events with ticket or order history cannot be deleted to preserve those records.` : `${confirmDelete?.title} will be hidden from the public site and can be restored from Trash for 30 days.`}</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel disabled={updateEvent.isPending || permanentlyDeleteEvent.isPending}>Cancel</AlertDialogCancel><AlertDialogAction disabled={updateEvent.isPending || permanentlyDeleteEvent.isPending} onClick={(event) => { event.preventDefault(); if (!confirmDelete) return; if (filter === "trash") permanentlyDeleteEvent.mutate(confirmDelete.id); else updateEvent.mutate({ id: confirmDelete.id, values: { deleted_at: new Date().toISOString() } }); }}>{permanentlyDeleteEvent.isPending ? "Deleting..." : updateEvent.isPending ? "Moving..." : filter === "trash" ? "Delete permanently" : "Move to trash"}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
   </>;
 }
 
@@ -176,20 +258,6 @@ export function EventDetailPage({ eventId }: { eventId: string }) {
       return data ?? [];
     },
   });
-  const updateStatus = useMutation({
-    mutationFn: async (status: "draft" | "published") => {
-      if (!org) throw new Error("Organization not found");
-      if (status === "published") {
-        const { count, error } = await supabase.from("ticket_tiers").select("id", { count: "exact", head: true }).eq("event_id", eventId);
-        if (error) throw error;
-        if (!count) throw new Error("Add at least one ticket tier before publishing.");
-      }
-      const { error } = await supabase.from("events").update({ status }).eq("id", eventId).eq("organization_id", org.id);
-      if (error) throw error;
-    },
-    onSuccess: () => { void queryClient.invalidateQueries({ queryKey: ["organization-event-detail", org?.id, eventId] }); void queryClient.invalidateQueries({ queryKey: ["organization-events", org?.id] }); void queryClient.invalidateQueries({ queryKey: ["organization-event-summary", org?.id] }); toast.success("Event status updated"); },
-    onError: (error: Error) => toast.error(error.message),
-  });
   const trashEvent = useMutation({
     mutationFn: async () => {
       if (!org) throw new Error("Organization not found");
@@ -202,11 +270,11 @@ export function EventDetailPage({ eventId }: { eventId: string }) {
   if (loading || event.isLoading) return <DashboardContent><p className="text-sm text-muted-foreground">Loading event...</p></DashboardContent>;
   if (event.isError || !event.data) return <DashboardContent><p className="text-sm text-muted-foreground">This event is unavailable.</p><Button asChild variant="outline" className="mt-4"><Link to="/dashboard/events">Back to events</Link></Button></DashboardContent>;
   const current = event.data;
-  const past = new Date(current.starts_at).getTime() < Date.now();
+  const past = new Date(current.ends_at).getTime() < Date.now();
   const soldCount = (tiers.data ?? []).reduce((sum, tier) => sum + Number(tier.quantity_sold || 0), 0);
   const capacityTotal = (tiers.data ?? []).reduce((sum, tier) => sum + Number(tier.capacity ?? tier.quantity ?? 0), 0);
   return <>
-    <DashboardHeader eyebrow="Events" title={current.title}><div className="flex flex-wrap gap-2"><Link to={past ? "/dashboard/events/past" : "/dashboard/events/upcoming"} className="inline-flex h-9 items-center gap-2 rounded-md border border-input px-3 text-sm font-medium"><ArrowLeft className="size-4" />Back to events</Link>{canManage && <><Button variant="outline" onClick={() => updateStatus.mutate(current.status === "published" ? "draft" : "published")} disabled={updateStatus.isPending}>{current.status === "published" ? "Unpublish" : "Publish"}</Button><Button variant="outline" asChild disabled={past}><Link to="/dashboard/events/$eventId/edit" params={{ eventId }}>Edit</Link></Button><Button variant="destructive" onClick={() => setConfirmDelete(true)}>Delete</Button></>}</div></DashboardHeader>
+    <DashboardHeader eyebrow="Events" title={current.title}><div className="flex flex-wrap gap-2"><Link to={past ? "/dashboard/events/past" : current.status === "draft" ? "/dashboard/events/drafts" : "/dashboard/events/upcoming"} className="inline-flex h-9 items-center gap-2 rounded-md border border-input px-3 text-sm font-medium"><ArrowLeft className="size-4" />Back to events</Link>{canManage && <><Button variant="outline" asChild disabled={past}><Link to="/dashboard/events/$eventId/edit" params={{ eventId }}>Edit</Link></Button><Button variant="destructive" onClick={() => setConfirmDelete(true)}>Delete</Button></>}</div></DashboardHeader>
     <DashboardContent>
       <div className="grid gap-6 lg:grid-cols-[minmax(0,1.4fr)_minmax(18rem,0.8fr)]">
         <section className="space-y-5"><img src={current.image_crop_url || current.image_url || ""} alt={current.image_url || current.image_crop_url ? `${current.title} flyer` : ""} className="aspect-[4/3] w-full rounded-2xl border border-border bg-muted object-cover" /><div><div className="flex flex-wrap items-center gap-3"><h2 className="font-display text-2xl font-semibold">Event details</h2><Badge variant={current.status === "published" ? "default" : "secondary"}>{current.status}</Badge></div><p className="mt-3 whitespace-pre-wrap text-sm leading-relaxed text-muted-foreground">{current.description || "No description yet."}</p><dl className="mt-4 grid gap-3 text-sm sm:grid-cols-2"><div><dt className="text-xs font-semibold uppercase text-muted-foreground">Date and time</dt><dd className="mt-1">{new Date(current.starts_at).toLocaleString()}</dd></div><div><dt className="text-xs font-semibold uppercase text-muted-foreground">Venue</dt><dd className="mt-1">{current.venue || "Venue to be announced"}</dd></div></dl></div></section>
@@ -214,6 +282,30 @@ export function EventDetailPage({ eventId }: { eventId: string }) {
       </div>
     </DashboardContent>
     <AlertDialog open={confirmDelete} onOpenChange={setConfirmDelete}><AlertDialogContent><AlertDialogHeader><AlertDialogTitle>Move event to trash?</AlertDialogTitle><AlertDialogDescription>{current.title} will be hidden from the public site and can be restored from Trash for 30 days.</AlertDialogDescription></AlertDialogHeader><AlertDialogFooter><AlertDialogCancel disabled={trashEvent.isPending}>Cancel</AlertDialogCancel><AlertDialogAction disabled={trashEvent.isPending} onClick={(clickEvent) => { clickEvent.preventDefault(); trashEvent.mutate(); }}>{trashEvent.isPending ? "Moving..." : "Move to trash"}</AlertDialogAction></AlertDialogFooter></AlertDialogContent></AlertDialog>
+  </>;
+}
+
+export function EventCreatePage() {
+  const { org, role, loading } = useMyOrg();
+  const navigate = useNavigate();
+  const queryClient = useQueryClient();
+  const canManage = role === "org_owner" || role === "org_member";
+  if (loading || !org) return <DashboardContent><p className="text-sm text-muted-foreground">Loading events...</p></DashboardContent>;
+  if (!canManage) return <DashboardContent><p className="text-sm text-muted-foreground">You don’t have permission to create events.</p><Button asChild variant="outline" className="mt-4"><Link to="/dashboard/events">Back to events</Link></Button></DashboardContent>;
+  return <>
+    <DashboardHeader eyebrow="Events" title="New event"><Button variant="outline" asChild><Link to="/dashboard/events">Cancel</Link></Button></DashboardHeader>
+    <DashboardContent>
+      <EventForm
+        orgId={org.id}
+        event={null}
+        onClose={() => void navigate({ to: "/dashboard/events" })}
+        onSaved={() => {
+          void queryClient.invalidateQueries({ queryKey: ["organization-events", org.id] });
+          void queryClient.invalidateQueries({ queryKey: ["organization-event-summary", org.id] });
+          void navigate({ to: "/dashboard/events", replace: true });
+        }}
+      />
+    </DashboardContent>
   </>;
 }
 
@@ -233,7 +325,7 @@ export function EventEditPage({ eventId }: { eventId: string }) {
   });
   if (loading || event.isLoading) return <DashboardContent><p className="text-sm text-muted-foreground">Loading event...</p></DashboardContent>;
   if (!canManage || event.isError || !event.data) return <DashboardContent><p className="text-sm text-muted-foreground">This event cannot be edited.</p><Button asChild variant="outline" className="mt-4"><Link to="/dashboard/events">Back to events</Link></Button></DashboardContent>;
-  if (new Date(event.data.starts_at).getTime() < Date.now()) return <DashboardContent><p className="text-sm text-muted-foreground">Past events can’t be edited here.</p><Button asChild variant="outline" className="mt-4"><Link to="/dashboard/events/$eventId" params={{ eventId }}>View event</Link></Button></DashboardContent>;
+  if (new Date(event.data.ends_at).getTime() < Date.now()) return <DashboardContent><p className="text-sm text-muted-foreground">Past events can’t be edited here.</p><Button asChild variant="outline" className="mt-4"><Link to="/dashboard/events/$eventId" params={{ eventId }}>View event</Link></Button></DashboardContent>;
   return <><DashboardHeader eyebrow="Events" title={`Edit ${event.data.title}`}><Button variant="outline" asChild><Link to="/dashboard/events/$eventId" params={{ eventId }}>Cancel</Link></Button></DashboardHeader><DashboardContent><EventForm orgId={org!.id} event={event.data} onClose={() => void navigate({ to: "/dashboard/events/$eventId", params: { eventId } })} onSaved={() => { void queryClient.invalidateQueries({ queryKey: ["organization-events", org!.id] }); void queryClient.invalidateQueries({ queryKey: ["organization-event-summary", org!.id] }); void queryClient.invalidateQueries({ queryKey: ["organization-event-detail", org!.id, eventId] }); void navigate({ to: "/dashboard/events/$eventId", params: { eventId }, replace: true }); }} /></DashboardContent></>;
 }
 
@@ -241,37 +333,33 @@ function EventCard({
   event,
   trash,
   canManage,
+  canPublish,
+  publishPending,
   onOpen,
   onEdit,
   onTrash,
+  onPublish,
   onUpdate,
 }: {
   event: EventRecord;
   trash: boolean;
   canManage: boolean;
+  canPublish: boolean;
+  publishPending: boolean;
   onOpen: () => void;
   onEdit: () => void;
   onTrash: () => void;
+  onPublish: () => void;
   onUpdate: (values: { status?: "draft" | "published"; deleted_at?: string | null }) => void;
 }) {
-  const tierStats = useQuery({
-    queryKey: ["event-tier-stats", event.id],
-    enabled: trash,
-    queryFn: async () => {
-      const { data, error } = await supabase.from("ticket_tiers").select("id, name, capacity, quantity_sold").eq("event_id", event.id);
-      if (error) throw error;
-      return (data ?? []) as Array<{ id: string; name: string; capacity: number | null; quantity_sold: number }>;
-    },
-  });
-  const past = new Date(event.starts_at).getTime() < Date.now();
-  const soldCount = (tierStats.data ?? []).reduce((sum, tier) => sum + Number(tier.quantity_sold || 0), 0);
-  const seatsTotal = (tierStats.data ?? []).reduce((sum, tier) => sum + Number(tier.capacity ?? 0), 0);
+  const past = new Date(event.ends_at).getTime() < Date.now();
 
   if (!trash) {
     return <div role="link" tabIndex={0} onClick={onOpen} onKeyDown={(keyEvent) => { if (keyEvent.target !== keyEvent.currentTarget) return; if (keyEvent.key === "Enter" || keyEvent.key === " ") { keyEvent.preventDefault(); onOpen(); } }} className="group cursor-pointer overflow-hidden rounded-xl border border-border bg-card focus:outline-none focus:ring-2 focus:ring-primary">
       <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-muted">
         {event.image_crop_url || event.image_url ? <img src={event.image_crop_url || event.image_url || ""} alt={`${event.title} flyer`} className="size-full object-cover" /> : <span className="font-display text-4xl text-muted-foreground">{event.title[0] || "?"}</span>}
         {canManage && <div className="absolute inset-0 flex items-end justify-end gap-2 bg-black/30 p-3 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+          {canPublish && <Button type="button" disabled={publishPending} onClick={(clickEvent) => { clickEvent.stopPropagation(); onPublish(); }} className="rounded-full border border-border bg-card px-4 py-1.5 text-sm text-foreground hover:bg-secondary disabled:cursor-not-allowed disabled:border-border disabled:text-muted-foreground">{publishPending ? "Publishing..." : "Publish"}</Button>}
           <Button type="button" disabled={past} onClick={(clickEvent) => { clickEvent.stopPropagation(); if (!past) onEdit(); }} className="rounded-full border border-border bg-card px-4 py-1.5 text-sm text-foreground hover:bg-secondary disabled:cursor-not-allowed disabled:border-border disabled:text-muted-foreground">Edit</Button>
           <Button type="button" onClick={(clickEvent) => { clickEvent.stopPropagation(); onTrash(); }} className="rounded-full bg-primary px-4 py-1.5 text-sm text-primary-foreground hover:brightness-95 disabled:cursor-not-allowed disabled:bg-muted disabled:text-muted-foreground">Delete</Button>
         </div>}
@@ -280,27 +368,31 @@ function EventCard({
     </div>;
   }
 
-  return <article className="surface-card flex h-full flex-col overflow-hidden">
-    <div className="flex h-28 items-center justify-center bg-secondary">{event.image_crop_url || event.image_url ? <img src={event.image_crop_url || event.image_url || ""} alt="" className="size-full object-cover" /> : <CalendarDays className="size-8 text-primary/60" />}</div>
-    <div className="flex flex-1 flex-col space-y-3 p-4"><div className="flex items-start justify-between gap-3"><div><h2 className="font-display font-semibold">{event.title}</h2><p className="mt-1 text-xs text-muted-foreground">{new Date(event.starts_at).toLocaleString()} · {event.venue || "Venue TBC"}</p></div><Badge variant={event.status === "published" ? "default" : "secondary"}>{event.status}</Badge></div>
-      <p className="line-clamp-2 min-h-10 text-sm text-muted-foreground">{event.description || "No description yet."}</p>
-      <div className="mt-2 rounded-md border border-border/60 bg-secondary/30 p-2 text-xs text-muted-foreground"><div className="flex items-center justify-between gap-2"><span>Tickets sold</span><span className="font-medium text-foreground">{soldCount}</span></div>{seatsTotal > 0 && <div className="mt-1 flex items-center justify-between gap-2"><span>Capacity</span><span className="font-medium text-foreground">{seatsTotal}</span></div>}{(tierStats.data ?? []).map((tier) => { const remaining = tier.capacity == null ? null : Math.max((tier.capacity ?? 0) - Number(tier.quantity_sold || 0), 0); return <div key={tier.id} className="mt-1 flex items-center justify-between gap-2 text-[11px]"><span className="truncate">{tier.name}</span><span className="font-medium text-foreground">{tier.quantity_sold} {remaining !== null ? `/ ${tier.capacity}` : "sold"}</span></div>; })}</div>
-      <div className="mt-auto flex min-h-9 flex-wrap items-center gap-2"><Button size="sm" variant="outline" onClick={() => onUpdate({ deleted_at: null })}><RotateCcw />Restore</Button></div>
+  return <article className="group overflow-hidden rounded-xl border border-border bg-card">
+    <div className="relative flex aspect-[4/3] items-center justify-center overflow-hidden bg-muted">
+      {event.image_crop_url || event.image_url ? <img src={event.image_crop_url || event.image_url || ""} alt={`${event.title} flyer`} className="size-full object-cover" /> : <span className="font-display text-4xl text-muted-foreground">{event.title[0] || "?"}</span>}
+      {canManage && <div className="absolute inset-0 flex items-end justify-end gap-2 bg-black/30 p-3 opacity-0 transition-opacity group-hover:opacity-100 group-focus-within:opacity-100">
+        <Button type="button" onClick={() => onUpdate({ deleted_at: null })} className="rounded-full border border-border bg-card px-4 py-1.5 text-sm text-foreground hover:bg-secondary"><RotateCcw />Restore</Button>
+        <Button type="button" onClick={onTrash} className="rounded-full bg-destructive px-4 py-1.5 text-sm text-destructive-foreground hover:brightness-95"><Trash2 />Delete</Button>
+      </div>}
     </div>
+    <div className="p-4"><h3 className="font-display text-lg text-foreground">{event.title}</h3><p className="mt-1 text-sm text-muted-foreground">{new Date(event.starts_at).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" })}</p></div>
   </article>;
 }
 
-function EmptyEvents({ trash, onCreate }: { trash: boolean; onCreate: () => void }) {
+function EmptyEvents({ trash, drafts, onCreate }: { trash: boolean; drafts: boolean; onCreate: () => void }) {
   return (
     <div className="surface-card mb-5 flex min-h-48 flex-col items-center justify-center p-6 text-center">
       <CalendarDays className="text-primary" />
       <h2 className="mt-3 font-display font-semibold">
-        {trash ? "Trash is empty" : "No events yet"}
+        {trash ? "Trash is empty" : drafts ? "No drafts yet" : "No events yet"}
       </h2>
       <p className="mt-1 text-sm text-muted-foreground">
         {trash
           ? "Deleted events remain here for 30 days."
-          : "Create your first event to start selling tickets."}
+          : drafts
+            ? "Save an event as a draft to finish and publish it later."
+            : "Create your first event to start selling tickets."}
       </p>
       {!trash && (
         <Button className="mt-4" onClick={onCreate}>
@@ -329,7 +421,7 @@ export function EventForm({
     queryFn: async () => {
       const { data, error } = await supabase
         .from("ticket_tiers")
-        .select("id, name, price, quantity, admits_per_ticket, sales_start, sales_end")
+        .select("id, name, price, quantity, admits_per_ticket")
         .eq("event_id", event!.id)
         .order("created_at");
       if (error) throw error;
@@ -341,7 +433,6 @@ export function EventForm({
   const [description, setDescription] = useState(event?.description ?? "");
   const [venue, setVenue] = useState(event?.venue ?? "");
   const [startsAt, setStartsAt] = useState(toLocalInput(event?.starts_at));
-  const [endsAt, setEndsAt] = useState(toLocalInput(event?.ends_at));
   const [originalImage, setOriginalImage] = useState<File | null>(null);
   const [image, setImage] = useState<File | null>(null);
   const [cropSource, setCropSource] = useState<string | null>(null);
@@ -361,8 +452,6 @@ export function EventForm({
       price: String(tier.price),
       quantity: String(tier.quantity),
       admits_per_ticket: String(tier.admits_per_ticket),
-      sales_start: toLocalInput(tier.sales_start),
-      sales_end: toLocalInput(tier.sales_end),
     }));
     setTiers(loadedTiers.length ? loadedTiers : [emptyTier()]);
     setFreeEvent(
@@ -391,23 +480,29 @@ export function EventForm({
     setConfirmFreeEvent(false);
   }
 
-  async function save(eventForm: React.FormEvent) {
+  async function save(eventForm: React.FormEvent<HTMLFormElement>) {
     eventForm.preventDefault();
-    if (!title.trim() || !startsAt || !endsAt || new Date(endsAt) <= new Date(startsAt)) {
-      toast.error("Add a title and valid event dates.");
+    if (!title.trim() || !startsAt || Number.isNaN(new Date(startsAt).getTime())) {
+      toast.error("Add a title and valid event date and time.");
       return;
     }
+    const submitter = (eventForm.nativeEvent as SubmitEvent).submitter;
+    const publishOnSave = submitter instanceof HTMLButtonElement && submitter.value === "publish";
+    const endAt = new Date(startsAt);
+    endAt.setDate(endAt.getDate() + 1);
+    endAt.setHours(12, 0, 0, 0);
     setSaving(true);
     try {
+      const eventSlug = await getUniqueEventSlug(orgId, slug || title, event?.id);
       const values = {
         organization_id: orgId,
         title: title.trim(),
-        slug: slugify(slug || title),
+        slug: eventSlug,
         description: description.trim() || null,
         venue: venue.trim() || null,
         starts_at: new Date(startsAt).toISOString(),
-        ends_at: new Date(endsAt).toISOString(),
-        status: event?.status ?? ("draft" as const),
+        ends_at: endAt.toISOString(),
+        status: publishOnSave && event?.status === "published" ? "published" as const : "draft" as const,
         deleted_at: null as string | null,
       };
       let eventId = event?.id;
@@ -463,17 +558,31 @@ export function EventForm({
           price: Number(tier.price) || 0,
           quantity: Number(tier.quantity) || 1,
           admits_per_ticket: Number(tier.admits_per_ticket) || 1,
-          sales_start: tier.sales_start ? new Date(tier.sales_start).toISOString() : null,
-          sales_end: tier.sales_end ? new Date(tier.sales_end).toISOString() : null,
+          sales_start: null,
+          sales_end: null,
         }));
       if (tierRows.length) {
         const { error } = await supabase.from("ticket_tiers").insert(tierRows);
         if (error) throw error;
       }
-      toast.success(event ? "Event updated" : "Event created");
+      if (publishOnSave) {
+        const { count, error: tiersError } = await supabase
+          .from("ticket_tiers")
+          .select("id", { count: "exact", head: true })
+          .eq("event_id", eventId);
+        if (tiersError) throw tiersError;
+        if (!count) throw new Error("Add at least one ticket tier before publishing.");
+        const { error } = await supabase
+          .from("events")
+          .update({ status: "published" })
+          .eq("id", eventId)
+          .eq("organization_id", orgId);
+        if (error) throw error;
+      }
+      toast.success(publishOnSave ? "Event published" : event ? "Event updated as draft" : "Event saved as draft");
       onSaved();
     } catch (error) {
-      toast.error((error as Error).message);
+      toast.error(getEventSaveErrorMessage(error));
     } finally {
       setSaving(false);
     }
@@ -522,7 +631,7 @@ export function EventForm({
                 variant="outline"
                 size="sm"
                 onClick={() =>
-                  setDescription(suggestDescription(title, venue, startsAt, freeEvent))
+                  setDescription(suggestDescription(title, venue, startsAt, freeEvent, tiers))
                 }
               >
                 <Sparkles />
@@ -589,23 +698,13 @@ export function EventForm({
             )}
           </div>
           <div className="space-y-2">
-            <Label htmlFor="event-start">Starts</Label>
+            <Label htmlFor="event-start">Date and time</Label>
             <Input
               id="event-start"
               type="datetime-local"
               required
               value={startsAt}
               onChange={(e) => setStartsAt(e.target.value)}
-            />
-          </div>
-          <div className="space-y-2">
-            <Label htmlFor="event-end">Ends</Label>
-            <Input
-              id="event-end"
-              type="datetime-local"
-              required
-              value={endsAt}
-              onChange={(e) => setEndsAt(e.target.value)}
             />
           </div>
         </div>
@@ -671,18 +770,14 @@ export function EventForm({
           </div>
         )}
         <div className="flex justify-end gap-2">
-          <Button type="button" variant="outline" onClick={onClose}>
+          <Button type="button" variant="outline" onClick={onClose} disabled={saving}>
             Cancel
           </Button>
-          <Button type="submit" disabled={saving}>
-            {saving ? (
-              "Saving..."
-            ) : (
-              <>
-                <Upload />
-                Save event
-              </>
-            )}
+          <Button type="submit" name="intent" value="draft" variant="outline" disabled={saving}>
+            {saving ? "Saving..." : "Save as Draft"}
+          </Button>
+          <Button type="submit" name="intent" value="publish" disabled={saving}>
+            {saving ? "Publishing..." : "Publish"}
           </Button>
         </div>
       </form>
@@ -917,18 +1012,6 @@ function TierEditor({
           <option value="1">Single ticket</option>
           <option value="2">Double ticket</option>
         </select>
-        <Input
-          aria-label="Sales start"
-          type="datetime-local"
-          value={tier.sales_start}
-          onChange={(e) => update("sales_start", e.target.value)}
-        />
-        <Input
-          aria-label="Sales end"
-          type="datetime-local"
-          value={tier.sales_end}
-          onChange={(e) => update("sales_end", e.target.value)}
-        />
       </div>
     </div>
   );
@@ -941,8 +1024,42 @@ function slugify(value: string) {
     .replace(/[^a-z0-9]+/g, "-")
     .replace(/^-|-$/g, "");
 }
+async function getUniqueEventSlug(orgId: string, value: string, eventId?: string) {
+  const baseSlug = slugify(value);
+  const { data, error } = await supabase
+    .from("events")
+    .select("id, slug")
+    .eq("organization_id", orgId);
+  if (error) throw error;
+  const existingSlugs = new Set(
+    (data ?? [])
+      .filter((event) => event.id !== eventId)
+      .map((event) => event.slug),
+  );
+  if (!existingSlugs.has(baseSlug)) return baseSlug;
+  let suffix = 2;
+  while (existingSlugs.has(`${baseSlug}-${suffix}`)) suffix += 1;
+  return `${baseSlug}-${suffix}`;
+}
+function getEventSaveErrorMessage(error: unknown) {
+  if (
+    typeof error === "object" &&
+    error !== null &&
+    "code" in error &&
+    error.code === "23505" &&
+    "message" in error &&
+    typeof error.message === "string" &&
+    error.message.includes("events_organization_id_slug_key")
+  ) {
+    return "An event with this name already exists. Please try again or use a slightly different name.";
+  }
+  return error instanceof Error ? error.message : "The event could not be saved.";
+}
 function toLocalInput(value: string | null | undefined) {
-  return value ? new Date(value).toISOString().slice(0, 16) : "";
+  if (!value) return "";
+  const date = new Date(value);
+  const localDate = new Date(date.getTime() - date.getTimezoneOffset() * 60_000);
+  return localDate.toISOString().slice(0, 16);
 }
 function freeTier(quantity: string): Tier {
   return {
@@ -950,15 +1067,20 @@ function freeTier(quantity: string): Tier {
     price: "0",
     quantity,
     admits_per_ticket: "1",
-    sales_start: "",
-    sales_end: "",
   };
 }
-function suggestDescription(title: string, venue: string, startsAt: string, freeEvent: boolean) {
+function suggestDescription(title: string, venue: string, startsAt: string, freeEvent: boolean, tiers: Tier[]) {
   const name = title.trim() || "our event";
-  const location = venue.trim() || "a special venue";
+  const location = venue.trim() || "a venue to be announced";
   const date = startsAt
-    ? new Date(startsAt).toLocaleDateString(undefined, { dateStyle: "long" })
+    ? new Date(startsAt).toLocaleString(undefined, { dateStyle: "long", timeStyle: "short" })
     : "a date to be announced";
-  return `Join us for ${name} at ${location} on ${date}. Don't miss out! ${freeEvent ? "Entry is free." : "Tickets available now."}`;
+  const tierNames = tiers.map((tier) => tier.name.trim()).filter(Boolean);
+  const ticketDetails = freeEvent
+    ? "Admission is free, so you can join us without purchasing a ticket."
+    : tierNames.length
+      ? `Ticket options include ${tierNames.join(", ")}.`
+      : "Ticket options and pricing will be available when the event is ready.";
+  const attendance = freeEvent ? "free to attend" : "ticketed";
+  return `Mark your calendar for ${name}, a ${attendance} event happening on ${date} at ${location}. Whether you are joining on your own or bringing friends, this is a chance to come together, take part, and enjoy the occasion. ${ticketDetails} Make your plans now, invite the people you would like to share it with, and get ready for an engaging experience. We look forward to welcoming you to ${name}.`;
 }

@@ -58,6 +58,21 @@ function PublicEventDetail() {
       return (data ?? []) as PublicTier[];
     },
   });
+  const photos = useQuery({
+    queryKey: ["public-event-photos", organization.data?.id, event.data?.id],
+    enabled: !!organization.data?.id && !!event.data?.id,
+    queryFn: async () => {
+      const { data, error } = await supabase
+        .from("gallery_photos")
+        .select("id, image_url, caption, created_at")
+        .eq("organization_id", organization.data!.id)
+        .eq("event_id", event.data!.id)
+        .is("deleted_at", null)
+        .order("created_at", { ascending: false });
+      if (error) throw error;
+      return data ?? [];
+    },
+  });
   const [selectedTierId, setSelectedTierId] = useState<string | null>(null);
   const [buyerName, setBuyerName] = useState("");
   const [buyerEmail, setBuyerEmail] = useState("");
@@ -134,7 +149,6 @@ function PublicEventDetail() {
         eventTitle: event.data.title,
         venue: event.data.venue,
         startsAt: event.data.starts_at,
-        endsAt: event.data.ends_at,
         buyerName: cleanName,
         buyerEmail: cleanEmail,
         buyerPhone: cleanPhone || null,
@@ -159,6 +173,7 @@ function PublicEventDetail() {
 
   if (event.isLoading || !organization.data) return null;
   if (!event.data) return <div className="mx-auto max-w-3xl px-4 py-16 text-center"><h1 className="font-display text-3xl font-semibold text-primary">Event not found</h1><p className="mt-2 text-muted-foreground">This event may have ended or is no longer available.</p></div>;
+  const eventHasEnded = new Date(event.data.ends_at).getTime() < Date.now();
 
   return (
     <article className="mx-auto max-w-4xl px-5 py-8 sm:py-12">
@@ -181,6 +196,28 @@ function PublicEventDetail() {
         </div>
         <p className="mt-6 whitespace-pre-wrap text-base leading-7">{event.data.description}</p>
 
+        {eventHasEnded ? (
+          <section className="mt-8" aria-labelledby="event-photos-heading">
+            <div className="mb-4 flex items-center justify-between gap-3">
+              <h2 id="event-photos-heading" className="font-display text-xl font-semibold text-primary">Event photos</h2>
+              <span className="text-sm text-muted-foreground">{photos.data?.length ?? 0}</span>
+            </div>
+            {photos.isLoading ? (
+              <p className="text-sm text-muted-foreground">Loading photos...</p>
+            ) : photos.data?.length ? (
+              <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
+                {photos.data.map((photo) => (
+                  <figure key={photo.id} className="overflow-hidden rounded-xl border border-border/60 bg-card">
+                    <img src={photo.image_url} alt={photo.caption || "Event photo"} loading="lazy" decoding="async" className="aspect-square w-full object-cover" />
+                    {photo.caption && <figcaption className="p-3 text-xs text-muted-foreground">{photo.caption}</figcaption>}
+                  </figure>
+                ))}
+              </div>
+            ) : (
+              <p className="text-sm text-muted-foreground">No photos have been shared for this event yet.</p>
+            )}
+          </section>
+        ) : (
         <section className="mt-8 rounded-xl border border-border/60 bg-secondary/40 p-5">
           <h2 className="font-display text-xl font-semibold text-primary">Tickets</h2>
 
@@ -285,6 +322,7 @@ function PublicEventDetail() {
             </div>
           )}
         </section>
+        )}
       </div>
     </article>
   );

@@ -1,5 +1,7 @@
 import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
 import { ArrowLeft, BarChart3, CalendarDays, CircleDollarSign, Image, LogOut, QrCode, Search, Settings, Users } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import { toast } from "sonner";
 
 import { Brand } from "@/components/brand";
 import { Button } from "@/components/ui/button";
@@ -28,10 +30,13 @@ function DashboardLayout() {
   const navigate = useNavigate();
   const isEventTrash = useRouterState({ select: (state) => state.location.pathname === "/dashboard/events/trash" });
   const { org, role, error, loading } = useMyOrg();
-  const { user } = useSession();
 
   async function signOut() {
-    await supabase.auth.signOut();
+    const { error: signOutError } = await supabase.auth.signOut();
+    if (signOutError) {
+      toast.error(signOutError.message);
+      return;
+    }
     navigate({ to: "/login", replace: true });
   }
 
@@ -72,16 +77,96 @@ function DashboardLayout() {
             );
           })}
         </nav>
-        <div className="hidden items-center justify-between gap-3 border-t border-sidebar-border p-3 md:flex">
-          <p className="truncate text-xs text-muted-foreground">{user?.email}</p>
-          <Button variant="ghost" size="icon" onClick={signOut} aria-label="Sign out">
-            <LogOut />
-          </Button>
+        <div className="hidden justify-start border-t border-sidebar-border p-3 md:flex">
+          <ProfileMenu orgSlug={org.slug} />
         </div>
       </aside>
       <main className="min-w-0 flex-1">
         <Outlet />
       </main>
+    </div>
+  );
+}
+
+function ProfileMenu({ orgSlug }: { orgSlug: string }) {
+  const [open, setOpen] = useState(false);
+  const menuRef = useRef<HTMLDivElement>(null);
+  const { user } = useSession();
+  const navigate = useNavigate();
+  const pathname = useRouterState({ select: (state) => state.location.pathname });
+  const isDashboardRoute = pathname.startsWith("/dashboard");
+  const metadataName = user?.user_metadata["full_name"];
+  const fullName = typeof metadataName === "string" ? metadataName.trim() : "";
+  const initial = fullName.charAt(0).toUpperCase() || user?.email?.charAt(0).toUpperCase() || "?";
+
+  useEffect(() => {
+    function closeMenu(event: MouseEvent) {
+      if (menuRef.current && !menuRef.current.contains(event.target as Node)) {
+        setOpen(false);
+      }
+    }
+    document.addEventListener("mousedown", closeMenu);
+    return () => document.removeEventListener("mousedown", closeMenu);
+  }, []);
+
+  async function signOut() {
+    setOpen(false);
+    const { error } = await supabase.auth.signOut();
+    if (error) {
+      toast.error(error.message);
+      return;
+    }
+    void navigate({ to: "/login", replace: true });
+  }
+
+  return (
+    <div ref={menuRef} className="relative">
+      <button
+        type="button"
+        aria-label="Open profile menu"
+        aria-expanded={open}
+        onClick={() => setOpen((isOpen) => !isOpen)}
+        className="flex h-9 w-9 items-center justify-center rounded-full bg-primary font-semibold text-primary-foreground transition hover:brightness-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring focus-visible:ring-offset-2"
+      >
+        {initial}
+      </button>
+      {open && (
+        <div className="absolute bottom-11 left-0 z-50 w-64 rounded-xl border border-border bg-popover p-3 text-popover-foreground shadow-xl">
+          <div className="border-b border-border px-3 pb-3">
+            <p className="truncate font-medium">{fullName || "Organizer profile"}</p>
+            <p className="mt-1 break-all text-xs text-muted-foreground">{user?.email}</p>
+          </div>
+          <div className="mt-2 space-y-1">
+            <button
+              type="button"
+              disabled={isDashboardRoute}
+              onClick={() => {
+                setOpen(false);
+                void navigate({ to: "/dashboard" });
+              }}
+              className="w-full rounded-lg px-3 py-2 text-left text-sm hover:bg-accent/10 disabled:cursor-default disabled:opacity-40"
+            >
+              Dashboard
+            </button>
+            <a
+              href={`/o/${encodeURIComponent(orgSlug)}`}
+              target="_blank"
+              rel="noopener noreferrer"
+              onClick={() => setOpen(false)}
+              className="block rounded-lg px-3 py-2 text-sm hover:bg-accent/10"
+            >
+              View site
+            </a>
+            <button
+              type="button"
+              onClick={() => void signOut()}
+              className="w-full rounded-lg px-3 py-2 text-left text-sm text-destructive hover:bg-destructive/10"
+            >
+              Sign out
+            </button>
+          </div>
+        </div>
+      )}
     </div>
   );
 }

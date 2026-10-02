@@ -1,9 +1,7 @@
-import { createFileRoute } from "@tanstack/react-router";
-import { EventDetailPage } from "./dashboard.events";
+import { createFileRoute, Outlet } from "@tanstack/react-router";
 
-export const Route = createFileRoute("/_authenticated/dashboard/events/$eventId")({ component: EventIdPage });
+export const Route = createFileRoute("/_authenticated/dashboard/events/$eventId")({ component: EventIdLayout });
 
-function EventIdPage() {
-	const { eventId } = Route.useParams();
-	return <EventDetailPage eventId={eventId} />;
+function EventIdLayout() {
+	return <Outlet />;
 }

@@ -51,7 +51,7 @@ function GalleryPage() {
     queryKey: ["gallery-events", org?.id],
     enabled: !!org?.id,
     queryFn: async () => {
-      const { data, error } = await supabase.from("events").select("id, title, image_url, image_crop_url, starts_at").eq("organization_id", org!.id).is("deleted_at", null).order("starts_at", { ascending: false });
+      const { data, error } = await supabase.from("events").select("id, title, image_url, image_crop_url, starts_at, ends_at").eq("organization_id", org!.id).is("deleted_at", null).order("starts_at", { ascending: false });
       if (error) throw error;
       return data ?? [];
     },
@@ -69,16 +69,17 @@ function GalleryPage() {
   });
 
   const groups = useMemo<GalleryGroup[]>(() => {
-    const eventMap = new Map((events.data ?? []).map((event) => [event.id, event]));
     const ticketedIds = ticketedEvents.data ?? new Set<string>();
-    const eligibleIds = new Set((events.data ?? []).filter((event) => new Date(event.starts_at).getTime() < Date.now() || ticketedIds.has(event.id)).map((event) => event.id));
-    const unsorted = (photos.data ?? []).filter((photo) => !photo.event_id || !eligibleIds.has(photo.event_id));
+    const eligibleIds = new Set((events.data ?? []).filter((event) => new Date(event.ends_at).getTime() < Date.now() || ticketedIds.has(event.id)).map((event) => event.id));
+    const unassignedPhotos = (photos.data ?? []).filter((photo) => photo.event_id === null);
     const grouped = (events.data ?? []).map((event) => {
       const eventPhotos = (photos.data ?? []).filter((photo) => photo.event_id === event.id);
       return { id: event.id, title: event.title, cover: event.image_crop_url || event.image_url || eventPhotos[0]?.image_url || null, photos: eventPhotos };
     }).filter((group) => eligibleIds.has(group.id) && group.photos.length > 0);
-    const orphaned = (photos.data ?? []).filter((photo) => photo.event_id && !eventMap.has(photo.event_id));
-    return [{ id: "unsorted", title: "Unsorted", cover: unsorted[0]?.image_url ?? null, photos: [...unsorted, ...orphaned] }, ...grouped];
+    const unassignedGroup: GalleryGroup[] = unassignedPhotos.length > 0
+      ? [{ id: "unsorted", title: "Unsorted", cover: unassignedPhotos[0]?.image_url ?? null, photos: unassignedPhotos }]
+      : [];
+    return [...unassignedGroup, ...grouped];
   }, [events.data, photos.data, ticketedEvents.data]);
 
   const activeGroup = groups.find((group) => group.id === selectedGroup) ?? null;

@@ -5,7 +5,6 @@ export type TicketPdfData = {
   eventTitle: string;
   venue: string | null;
   startsAt: string | null;
-  endsAt: string | null;
   buyerName: string;
   buyerEmail: string;
   buyerPhone: string | null;
@@ -46,7 +45,7 @@ export async function downloadTicketPdf(ticket: TicketPdfData, fileName = `${tic
   pdf.setFont("helvetica", "normal");
   [
     `Venue: ${ticket.venue || "Venue TBC"}`,
-    `Date: ${formatDateRange(ticket.startsAt, ticket.endsAt)}`,
+    `Date: ${ticket.startsAt ? new Date(ticket.startsAt).toLocaleString() : "TBC"}`,
     `Buyer: ${ticket.buyerName}`,
     `Email: ${ticket.buyerEmail}`,
     `Phone: ${ticket.buyerPhone || "Not provided"}`,
@@ -69,17 +68,4 @@ export async function downloadTicketPdf(ticket: TicketPdfData, fileName = `${tic
   pdf.setFontSize(10);
   pdf.text("This ticket is valid for entry and can be scanned at the door.", 52, 418);
   pdf.save(fileName);
-}
-
-function formatDateRange(startsAt: string | null, endsAt: string | null) {
-  if (!startsAt && !endsAt) return "TBC";
-  if (startsAt && !endsAt) return new Date(startsAt).toLocaleString();
-  if (!startsAt && endsAt) return new Date(endsAt).toLocaleString();
-
-  const start = new Date(startsAt as string);
-  const end = new Date(endsAt as string);
-  if (start.toDateString() === end.toDateString()) {
-    return `${start.toLocaleDateString()} ${start.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })} - ${end.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" })}`;
-  }
-  return `${start.toLocaleString()} - ${end.toLocaleString()}`;
 }

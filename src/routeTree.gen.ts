@@ -39,11 +39,14 @@ import { Route as AuthenticatedDashboardCheckinIndexRouteImport } from './routes
 import { Route as AuthenticatedDashboardCheckinEventIdRouteImport } from './routes/_authenticated/dashboard.checkin.$eventId'
 import { Route as AuthenticatedDashboardEventsIndexRouteImport } from './routes/_authenticated/dashboard.events.index'
 import { Route as AuthenticatedDashboardEventsEventIdRouteImport } from './routes/_authenticated/dashboard.events.$eventId'
+import { Route as AuthenticatedDashboardEventsDraftsRouteImport } from './routes/_authenticated/dashboard.events.drafts'
+import { Route as AuthenticatedDashboardEventsNewRouteImport } from './routes/_authenticated/dashboard.events.new'
 import { Route as AuthenticatedDashboardEventsPastRouteImport } from './routes/_authenticated/dashboard.events.past'
 import { Route as AuthenticatedDashboardEventsTrashRouteImport } from './routes/_authenticated/dashboard.events.trash'
 import { Route as AuthenticatedDashboardEventsUpcomingRouteImport } from './routes/_authenticated/dashboard.events.upcoming'
 import { Route as OSlugEventsIndexRouteImport } from './routes/o.$slug.events.index'
 import { Route as OSlugEventsEventSlugRouteImport } from './routes/o.$slug.events.$eventSlug'
+import { Route as AuthenticatedDashboardEventsEventIdIndexRouteImport } from './routes/_authenticated/dashboard.events.$eventId.index'
 import { Route as AuthenticatedDashboardEventsEventIdEditRouteImport } from './routes/_authenticated/dashboard.events.$eventId.edit'
 
 const IndexRoute = IndexRouteImport.update({
@@ -212,6 +215,18 @@ const AuthenticatedDashboardEventsEventIdRoute =
     path: '/$eventId',
     getParentRoute: () => AuthenticatedDashboardEventsRoute,
   } as any)
+const AuthenticatedDashboardEventsDraftsRoute =
+  AuthenticatedDashboardEventsDraftsRouteImport.update({
+    id: '/drafts',
+    path: '/drafts',
+    getParentRoute: () => AuthenticatedDashboardEventsRoute,
+  } as any)
+const AuthenticatedDashboardEventsNewRoute =
+  AuthenticatedDashboardEventsNewRouteImport.update({
+    id: '/new',
+    path: '/new',
+    getParentRoute: () => AuthenticatedDashboardEventsRoute,
+  } as any)
 const AuthenticatedDashboardEventsPastRoute =
   AuthenticatedDashboardEventsPastRouteImport.update({
     id: '/past',
@@ -240,6 +255,12 @@ const OSlugEventsEventSlugRoute = OSlugEventsEventSlugRouteImport.update({
   path: '/$eventSlug',
   getParentRoute: () => OSlugEventsRoute,
 } as any)
+const AuthenticatedDashboardEventsEventIdIndexRoute =
+  AuthenticatedDashboardEventsEventIdIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AuthenticatedDashboardEventsEventIdRoute,
+  } as any)
 const AuthenticatedDashboardEventsEventIdEditRoute =
   AuthenticatedDashboardEventsEventIdEditRouteImport.update({
     id: '/edit',
@@ -275,6 +296,8 @@ export interface FileRoutesByFullPath {
   '/dashboard/attendees/paid': typeof AuthenticatedDashboardAttendeesPaidRoute
   '/dashboard/checkin/$eventId': typeof AuthenticatedDashboardCheckinEventIdRoute
   '/dashboard/events/$eventId': typeof AuthenticatedDashboardEventsEventIdRouteWithChildren
+  '/dashboard/events/drafts': typeof AuthenticatedDashboardEventsDraftsRoute
+  '/dashboard/events/new': typeof AuthenticatedDashboardEventsNewRoute
   '/dashboard/events/past': typeof AuthenticatedDashboardEventsPastRoute
   '/dashboard/events/trash': typeof AuthenticatedDashboardEventsTrashRoute
   '/dashboard/events/upcoming': typeof AuthenticatedDashboardEventsUpcomingRoute
@@ -283,6 +306,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/events/': typeof AuthenticatedDashboardEventsIndexRoute
   '/o/$slug/events/': typeof OSlugEventsIndexRoute
   '/dashboard/events/$eventId/edit': typeof AuthenticatedDashboardEventsEventIdEditRoute
+  '/dashboard/events/$eventId/': typeof AuthenticatedDashboardEventsEventIdIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -306,7 +330,8 @@ export interface FileRoutesByTo {
   '/dashboard/attendees/free': typeof AuthenticatedDashboardAttendeesFreeRoute
   '/dashboard/attendees/paid': typeof AuthenticatedDashboardAttendeesPaidRoute
   '/dashboard/checkin/$eventId': typeof AuthenticatedDashboardCheckinEventIdRoute
-  '/dashboard/events/$eventId': typeof AuthenticatedDashboardEventsEventIdRouteWithChildren
+  '/dashboard/events/drafts': typeof AuthenticatedDashboardEventsDraftsRoute
+  '/dashboard/events/new': typeof AuthenticatedDashboardEventsNewRoute
   '/dashboard/events/past': typeof AuthenticatedDashboardEventsPastRoute
   '/dashboard/events/trash': typeof AuthenticatedDashboardEventsTrashRoute
   '/dashboard/events/upcoming': typeof AuthenticatedDashboardEventsUpcomingRoute
@@ -315,6 +340,7 @@ export interface FileRoutesByTo {
   '/dashboard/events': typeof AuthenticatedDashboardEventsIndexRoute
   '/o/$slug/events': typeof OSlugEventsIndexRoute
   '/dashboard/events/$eventId/edit': typeof AuthenticatedDashboardEventsEventIdEditRoute
+  '/dashboard/events/$eventId': typeof AuthenticatedDashboardEventsEventIdIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -346,6 +372,8 @@ export interface FileRoutesById {
   '/_authenticated/dashboard/attendees/paid': typeof AuthenticatedDashboardAttendeesPaidRoute
   '/_authenticated/dashboard/checkin/$eventId': typeof AuthenticatedDashboardCheckinEventIdRoute
   '/_authenticated/dashboard/events/$eventId': typeof AuthenticatedDashboardEventsEventIdRouteWithChildren
+  '/_authenticated/dashboard/events/drafts': typeof AuthenticatedDashboardEventsDraftsRoute
+  '/_authenticated/dashboard/events/new': typeof AuthenticatedDashboardEventsNewRoute
   '/_authenticated/dashboard/events/past': typeof AuthenticatedDashboardEventsPastRoute
   '/_authenticated/dashboard/events/trash': typeof AuthenticatedDashboardEventsTrashRoute
   '/_authenticated/dashboard/events/upcoming': typeof AuthenticatedDashboardEventsUpcomingRoute
@@ -354,6 +382,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard/events/': typeof AuthenticatedDashboardEventsIndexRoute
   '/o/$slug/events/': typeof OSlugEventsIndexRoute
   '/_authenticated/dashboard/events/$eventId/edit': typeof AuthenticatedDashboardEventsEventIdEditRoute
+  '/_authenticated/dashboard/events/$eventId/': typeof AuthenticatedDashboardEventsEventIdIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -385,6 +414,8 @@ export interface FileRouteTypes {
     | '/dashboard/attendees/paid'
     | '/dashboard/checkin/$eventId'
     | '/dashboard/events/$eventId'
+    | '/dashboard/events/drafts'
+    | '/dashboard/events/new'
     | '/dashboard/events/past'
     | '/dashboard/events/trash'
     | '/dashboard/events/upcoming'
@@ -393,6 +424,7 @@ export interface FileRouteTypes {
     | '/dashboard/events/'
     | '/o/$slug/events/'
     | '/dashboard/events/$eventId/edit'
+    | '/dashboard/events/$eventId/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -416,7 +448,8 @@ export interface FileRouteTypes {
     | '/dashboard/attendees/free'
     | '/dashboard/attendees/paid'
     | '/dashboard/checkin/$eventId'
-    | '/dashboard/events/$eventId'
+    | '/dashboard/events/drafts'
+    | '/dashboard/events/new'
     | '/dashboard/events/past'
     | '/dashboard/events/trash'
     | '/dashboard/events/upcoming'
@@ -425,6 +458,7 @@ export interface FileRouteTypes {
     | '/dashboard/events'
     | '/o/$slug/events'
     | '/dashboard/events/$eventId/edit'
+    | '/dashboard/events/$eventId'
   id:
     | '__root__'
     | '/'
@@ -455,6 +489,8 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard/attendees/paid'
     | '/_authenticated/dashboard/checkin/$eventId'
     | '/_authenticated/dashboard/events/$eventId'
+    | '/_authenticated/dashboard/events/drafts'
+    | '/_authenticated/dashboard/events/new'
     | '/_authenticated/dashboard/events/past'
     | '/_authenticated/dashboard/events/trash'
     | '/_authenticated/dashboard/events/upcoming'
@@ -463,6 +499,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard/events/'
     | '/o/$slug/events/'
     | '/_authenticated/dashboard/events/$eventId/edit'
+    | '/_authenticated/dashboard/events/$eventId/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -687,6 +724,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardEventsEventIdRouteImport
       parentRoute: typeof AuthenticatedDashboardEventsRoute
     }
+    '/_authenticated/dashboard/events/drafts': {
+      id: '/_authenticated/dashboard/events/drafts'
+      path: '/drafts'
+      fullPath: '/dashboard/events/drafts'
+      preLoaderRoute: typeof AuthenticatedDashboardEventsDraftsRouteImport
+      parentRoute: typeof AuthenticatedDashboardEventsRoute
+    }
+    '/_authenticated/dashboard/events/new': {
+      id: '/_authenticated/dashboard/events/new'
+      path: '/new'
+      fullPath: '/dashboard/events/new'
+      preLoaderRoute: typeof AuthenticatedDashboardEventsNewRouteImport
+      parentRoute: typeof AuthenticatedDashboardEventsRoute
+    }
     '/_authenticated/dashboard/events/past': {
       id: '/_authenticated/dashboard/events/past'
       path: '/past'
@@ -721,6 +772,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/o/$slug/events/$eventSlug'
       preLoaderRoute: typeof OSlugEventsEventSlugRouteImport
       parentRoute: typeof OSlugEventsRoute
+    }
+    '/_authenticated/dashboard/events/$eventId/': {
+      id: '/_authenticated/dashboard/events/$eventId/'
+      path: '/'
+      fullPath: '/dashboard/events/$eventId/'
+      preLoaderRoute: typeof AuthenticatedDashboardEventsEventIdIndexRouteImport
+      parentRoute: typeof AuthenticatedDashboardEventsEventIdRoute
     }
     '/_authenticated/dashboard/events/$eventId/edit': {
       id: '/_authenticated/dashboard/events/$eventId/edit'
@@ -773,12 +831,15 @@ const AuthenticatedDashboardCheckinRouteWithChildren =
 
 interface AuthenticatedDashboardEventsEventIdRouteChildren {
   AuthenticatedDashboardEventsEventIdEditRoute: typeof AuthenticatedDashboardEventsEventIdEditRoute
+  AuthenticatedDashboardEventsEventIdIndexRoute: typeof AuthenticatedDashboardEventsEventIdIndexRoute
 }
 
 const AuthenticatedDashboardEventsEventIdRouteChildren: AuthenticatedDashboardEventsEventIdRouteChildren =
   {
     AuthenticatedDashboardEventsEventIdEditRoute:
       AuthenticatedDashboardEventsEventIdEditRoute,
+    AuthenticatedDashboardEventsEventIdIndexRoute:
+      AuthenticatedDashboardEventsEventIdIndexRoute,
   }
 
 const AuthenticatedDashboardEventsEventIdRouteWithChildren =
@@ -788,6 +849,8 @@ const AuthenticatedDashboardEventsEventIdRouteWithChildren =
 
 interface AuthenticatedDashboardEventsRouteChildren {
   AuthenticatedDashboardEventsEventIdRoute: typeof AuthenticatedDashboardEventsEventIdRouteWithChildren
+  AuthenticatedDashboardEventsDraftsRoute: typeof AuthenticatedDashboardEventsDraftsRoute
+  AuthenticatedDashboardEventsNewRoute: typeof AuthenticatedDashboardEventsNewRoute
   AuthenticatedDashboardEventsPastRoute: typeof AuthenticatedDashboardEventsPastRoute
   AuthenticatedDashboardEventsTrashRoute: typeof AuthenticatedDashboardEventsTrashRoute
   AuthenticatedDashboardEventsUpcomingRoute: typeof AuthenticatedDashboardEventsUpcomingRoute
@@ -798,6 +861,9 @@ const AuthenticatedDashboardEventsRouteChildren: AuthenticatedDashboardEventsRou
   {
     AuthenticatedDashboardEventsEventIdRoute:
       AuthenticatedDashboardEventsEventIdRouteWithChildren,
+    AuthenticatedDashboardEventsDraftsRoute:
+      AuthenticatedDashboardEventsDraftsRoute,
+    AuthenticatedDashboardEventsNewRoute: AuthenticatedDashboardEventsNewRoute,
     AuthenticatedDashboardEventsPastRoute:
       AuthenticatedDashboardEventsPastRoute,
     AuthenticatedDashboardEventsTrashRoute:
