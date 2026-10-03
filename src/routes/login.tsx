@@ -23,16 +23,21 @@ export const Route = createFileRoute("/login")({
 
 function LoginPage() {
   const navigate = useNavigate();
-  const { session } = useSession();
-  const { isPlatformAdmin, loading: rolesLoading } = useRoles(session?.user?.id);
+  const { session, loading: sessionLoading } = useSession();
+  const {
+    isPlatformAdmin,
+    loading: rolesLoading,
+    error: rolesError,
+    retry: retryRoles,
+  } = useRoles(session?.user?.id, !sessionLoading);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    if (!session || rolesLoading) return;
+    if (!session || sessionLoading || rolesLoading || rolesError) return;
     navigate({ to: isPlatformAdmin ? "/admin" : "/dashboard", replace: true });
-  }, [session, rolesLoading, isPlatformAdmin, navigate]);
+  }, [session, sessionLoading, rolesLoading, rolesError, isPlatformAdmin, navigate]);
 
   async function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -57,6 +62,14 @@ function LoginPage() {
           <p className="mt-1 text-sm text-muted-foreground">
             EventHub accounts are created by invitation only.
           </p>
+          {rolesError && (
+            <div className="mt-4 rounded-md border border-destructive/40 bg-destructive/5 p-3 text-sm">
+              <p role="alert">We couldn’t verify your account role: {rolesError}</p>
+              <Button className="mt-3" type="button" variant="outline" onClick={retryRoles}>
+                Retry role check
+              </Button>
+            </div>
+          )}
           <form onSubmit={handleSubmit} className="mt-6 space-y-4">
             <div className="space-y-2">
               <Label htmlFor="email">Email</Label>

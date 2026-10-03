@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import type { Session, User } from "@supabase/supabase-js";
+import type { Session } from "@supabase/supabase-js";
 import { supabase } from "@/integrations/supabase/client";
 
 export type AppRole = "platform_admin" | "org_owner" | "org_member";
@@ -10,71 +10,124 @@ export function useSession() {
 
   useEffect(() => {
     let active = true;
+    let receivedAuthEvent = false;
 
-    async function initializeSession() {
-      const { data, error } = await supabase.auth.getSession();
+    const {
+      data: { subscription },
+    } = supabase.auth.onAuthStateChange((_event, nextSession) => {
+      receivedAuthEvent = true;
       if (!active) return;
-      if (error) console.error("[auth] getSession failed", error);
-      setSession(data.session);
+      setSession(nextSession);
       setLoading(false);
+    });
 
-      const { data: sub } = supabase.auth.onAuthStateChange((_event, next) => {
-        if (!active) return;
-        setSession(next);
+    supabase.auth
+      .getSession()
+      .then(({ data, error }) => {
+        if (!active || receivedAuthEvent) return;
+        if (error) console.error("[auth] getSession failed", error);
+        setSession(data.session);
+        setLoading(false);
+      })
+      .catch((error: unknown) => {
+        if (!active || receivedAuthEvent) return;
+        console.error("[auth] getSession failed", error);
+        setSession(null);
         setLoading(false);
       });
 
-      return () => sub.subscription.unsubscribe();
-    }
-
-    let unsubscribe: (() => void) | undefined;
-    initializeSession().then((cleanup) => {
-      unsubscribe = cleanup;
-      if (!active) cleanup?.();
-    });
-
     return () => {
       active = false;
-      unsubscribe?.();
+      subscription.unsubscribe();
     };
   }, []);
 
-  return { session, user: (session?.user ?? null) as User | null, loading };
+  return { session, user: session?.user ?? null, loading };
 }
 
-export function useRoles(userId: string | undefined) {
+export function useRoles(userId: string | undefined, sessionReady: boolean) {
   const [roles, setRoles] = useState<AppRole[]>([]);
   const [loading, setLoading] = useState(true);
   const [loadedUserId, setLoadedUserId] = useState<string | undefined>();
+  const [error, setError] = useState<string | null>(null);
+  const [retryCount, setRetryCount] = useState(0);
 
   useEffect(() => {
     let active = true;
+
+    if (!sessionReady) {
+      setRoles([]);
+      setLoading(true);
+      setLoadedUserId(undefined);
+      setError(null);
+      return () => {
+        active = false;
+      };
+    }
+
     if (!userId) {
       setRoles([]);
       setLoading(false);
       setLoadedUserId(undefined);
+      setError(null);
       return;
     }
+
     setLoading(true);
     setLoadedUserId(undefined);
-    supabase
-      .from("user_roles")
-      .select("role")
-      .eq("user_id", userId)
-      .then(({ data }) => {
+    setRoles([]);
+    setError(null);
+
+    async function loadRoles() {
+      try {
+        const { data, error: queryError } = await supabase
+          .from("user_roles")
+          .select("role")
+          .eq("user_id", userId);
         if (!active) return;
-        setRoles((data ?? []).map((r) => r.role as AppRole));
+        if (queryError) {
+          console.error("[auth] loading user roles failed", queryError);
+          setError(queryError.message);
+          setRoles([]);
+        } else {
+          setRoles((data ?? []).map((row) => row.role as AppRole));
+        }
         setLoadedUserId(userId);
         setLoading(false);
-      });
+      } catch (queryError) {
+        if (!active) return;
+        console.error("[auth] loading user roles failed", queryError);
+        setError(
+          queryError instanceof Error
+            ? queryError.message
+            : typeof queryError === "object" &&
+                queryError !== null &&
+                "message" in queryError &&
+                typeof queryError.message === "string"
+              ? queryError.message
+              : String(queryError),
+        );
+        setRoles([]);
+        setLoadedUserId(userId);
+        setLoading(false);
+      }
+    }
+
+    void loadRoles();
+
     return () => {
       active = false;
     };
-  }, [userId]);
+  }, [retryCount, sessionReady, userId]);
+
+  const roleLoadedForUser = !userId || loadedUserId === userId;
+  const roleReady = sessionReady && !loading && roleLoadedForUser && !error;
 
   return {
     roles,
-    loading: loading || (!!userId && loadedUserId !== userId),
-    isPlatformAdmin: roles.includes("platform_admin"),
+    loading: loading || !sessionReady || (!!userId && loadedUserId !== userId),
+    error,
+    retry: () => setRetryCount((count) => count + 1),
+    isPlatformAdmin: roleReady && roles.includes("platform_admin"),
   };
 }

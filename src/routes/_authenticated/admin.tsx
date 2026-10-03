@@ -41,8 +41,13 @@ function slugify(value: string) {
 function AdminPage() {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
-  const { user } = useSession();
-  const { isPlatformAdmin, loading: rolesLoading } = useRoles(user?.id);
+  const { user, loading: sessionLoading } = useSession();
+  const {
+    isPlatformAdmin,
+    loading: rolesLoading,
+    error: rolesError,
+    retry: retryRoles,
+  } = useRoles(user?.id, !sessionLoading);
 
   const [name, setName] = useState("");
   const [slug, setSlug] = useState("");
@@ -58,7 +63,9 @@ function AdminPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("organizations")
-        .select("id, name, slug, status, platform_fee_percent, paystack_subaccount_code, created_at")
+        .select(
+          "id, name, slug, status, platform_fee_percent, paystack_subaccount_code, created_at",
+        )
         .order("created_at", { ascending: false });
       if (error) throw error;
       return data;
@@ -128,8 +135,21 @@ function AdminPage() {
     navigate({ to: "/login", replace: true });
   }
 
-  if (rolesLoading) {
+  if (sessionLoading || rolesLoading) {
     return <CenteredNote text="Loading your workspace…" />;
+  }
+
+  if (rolesError) {
+    return (
+      <CenteredNote
+        text={`We couldn't verify your platform role: ${rolesError}`}
+        action={
+          <Button className="mt-4" variant="outline" onClick={retryRoles}>
+            Retry role check
+          </Button>
+        }
+      />
+    );
   }
 
   if (!isPlatformAdmin) {
@@ -204,7 +224,10 @@ function AdminPage() {
             </div>
             <div className="space-y-2">
               <Label>Brand palette</Label>
-              <p className="text-sm text-muted-foreground">New organizations start with the EventHub default palette and can customize it from Settings.</p>
+              <p className="text-sm text-muted-foreground">
+                New organizations start with the EventHub default palette and can customize it from
+                Settings.
+              </p>
             </div>
             <div className="space-y-2">
               <Label htmlFor="fee">Platform fee %</Label>
@@ -263,7 +286,10 @@ function AdminPage() {
         <section className="surface-card overflow-hidden">
           <div className="border-b border-border/60 px-5 py-4">
             <h2 className="text-lg font-semibold">Organizations and Paystack subaccounts</h2>
-            <p className="mt-1 text-sm text-muted-foreground">Platform admins only. Enter each organizer’s subaccount code after creating it in Paystack.</p>
+            <p className="mt-1 text-sm text-muted-foreground">
+              Platform admins only. Enter each organizer’s subaccount code after creating it in
+              Paystack.
+            </p>
           </div>
           {orgs.isLoading && <p className="p-5 text-sm text-muted-foreground">Loading…</p>}
           {orgs.data?.length === 0 && (
@@ -296,11 +322,21 @@ function AdminPage() {
                   <Input
                     aria-label={`${org.name} Paystack subaccount code`}
                     value={subaccountCodes[org.id] ?? org.paystack_subaccount_code ?? ""}
-                    onChange={(event) => setSubaccountCodes((current) => ({ ...current, [org.id]: event.target.value }))}
+                    onChange={(event) =>
+                      setSubaccountCodes((current) => ({
+                        ...current,
+                        [org.id]: event.target.value,
+                      }))
+                    }
                     placeholder="ACCT_..."
                     className="font-mono text-xs"
                   />
-                  <Button type="submit" variant="outline" size="sm" disabled={saveSubaccountCode.isPending}>
+                  <Button
+                    type="submit"
+                    variant="outline"
+                    size="sm"
+                    disabled={saveSubaccountCode.isPending}
+                  >
                     <Save className="size-4" />
                     Save
                   </Button>
