@@ -541,6 +541,21 @@ export type Database = {
         Args: { p_event_id: string; p_ticket_code: string }
         Returns: Json
       }
+      complete_paystack_order: {
+        Args: { p_amount_subunits: number; p_reference: string }
+        Returns: boolean
+      }
+      create_paystack_order: {
+        Args: { p_ticket_code: string }
+        Returns: {
+          amount_subunits: number
+          buyer_email: string
+          fee_subunits: number
+          order_id: string
+          reference: string
+          subaccount_code: string
+        }[]
+      }
       decline_invite: { Args: { _token: string }; Returns: boolean }
       delete_org_test_data: { Args: { org_id: string }; Returns: Json }
       expire_pending_orders: { Args: never; Returns: number }
@@ -620,21 +635,6 @@ export type Database = {
       }
       purge_expired_deleted_events: { Args: never; Returns: number }
       purge_expired_deleted_gallery_photos: { Args: never; Returns: number }
-      create_paystack_order: {
-        Args: { p_ticket_code: string }
-        Returns: {
-          order_id: string
-          reference: string
-          amount_subunits: number
-          fee_subunits: number
-          buyer_email: string
-          subaccount_code: string
-        }[]
-      }
-      complete_paystack_order: {
-        Args: { p_reference: string; p_amount_subunits: number }
-        Returns: boolean
-      }
       register_for_event: {
         Args: {
           p_buyer_email: string
