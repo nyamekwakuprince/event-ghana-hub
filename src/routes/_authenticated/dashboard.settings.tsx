@@ -22,6 +22,7 @@ function SettingsPage() {
   const logoUrl = useLogoUrl(org?.logo_url);
   const [name, setName] = useState("");
   const [bio, setBio] = useState("");
+  const [subaccountCode, setSubaccountCode] = useState("");
   const [palette, setPalette] = useState<BrandPalette>(defaultBrandPalette);
   const [baseColor, setBaseColor] = useState(defaultBrandPalette.primary);
   const [baseColorInput, setBaseColorInput] = useState(defaultBrandPalette.primary);
@@ -29,7 +30,7 @@ function SettingsPage() {
   const [generation, setGeneration] = useState(0);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [logo, setLogo] = useState<File | null>(null);
-  useEffect(() => { if (org) { const savedPalette = normalizeBrandPalette(org.brand_palette); setName(org.name); setBio(org.bio ?? ""); setPalette(savedPalette); setBaseColor(savedPalette.primary); setBaseColorInput(savedPalette.primary); } }, [org]);
+  useEffect(() => { if (org) { const savedPalette = normalizeBrandPalette(org.brand_palette); setName(org.name); setBio(org.bio ?? ""); setSubaccountCode(org.paystack_subaccount_code ?? ""); setPalette(savedPalette); setBaseColor(savedPalette.primary); setBaseColorInput(savedPalette.primary); } }, [org]);
 
   const candidates = generatePalettes(baseColor, generation);
 
@@ -43,7 +44,7 @@ function SettingsPage() {
         const { error: uploadError } = await supabase.storage.from("org-logos").upload(logoPath, logo, { contentType: logo.type, upsert: false });
         if (uploadError) throw uploadError;
       }
-      const { error } = await supabase.from("organizations").update({ name: name.trim(), bio: bio.trim() || null, brand_palette: palette, logo_url: logoPath }).eq("id", org.id);
+      const { error } = await supabase.from("organizations").update({ name: name.trim(), bio: bio.trim() || null, brand_palette: palette, logo_url: logoPath, paystack_subaccount_code: subaccountCode.trim() || null }).eq("id", org.id);
       if (error) throw error;
     },
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["my-organization"] }); queryClient.invalidateQueries({ queryKey: ["public-organization", org?.slug] }); setLogo(null); toast.success("Organization settings saved"); },
@@ -59,6 +60,7 @@ function SettingsPage() {
             <div className="space-y-2"><Label htmlFor="org-name">Organization name</Label><Input id="org-name" required value={name} onChange={(event) => setName(event.target.value)} disabled={!isOwner} /></div>
             <div className="space-y-2"><Label htmlFor="org-slug">Slug</Label><Input id="org-slug" value={org?.slug ?? ""} readOnly /></div>
             <div className="space-y-2"><Label htmlFor="org-bio">Bio</Label><Textarea id="org-bio" value={bio} onChange={(event) => setBio(event.target.value)} rows={4} disabled={!isOwner} /></div>
+            <div className="space-y-2"><Label htmlFor="org-subaccount">Paystack subaccount code</Label><Input id="org-subaccount" value={subaccountCode} onChange={(event) => setSubaccountCode(event.target.value)} placeholder="e.g. ACCT_xxxxxxxx" disabled={!isOwner} /><p className="text-xs text-muted-foreground">Entered by the platform owner after creating the organizer's subaccount in Paystack. Ticket sales settle into this subaccount.</p></div>
             <section className="space-y-4 rounded-lg border border-border/70 bg-secondary/30 p-4 sm:p-5">
               <div className="flex flex-col justify-between gap-3 sm:flex-row sm:items-center"><Label htmlFor="base-color" className="text-sm font-semibold">Base colour</Label><div className="flex items-center gap-2"><input id="base-color" type="color" value={baseColor} onChange={(event) => { setBaseColor(event.target.value); setBaseColorInput(event.target.value); setBaseColorError(false); setGeneration(0); }} disabled={!isOwner} className="size-11 cursor-pointer rounded-md border border-input bg-background" /><Input aria-label="Type a colour name or hex value" value={baseColorInput} onChange={(event) => { setBaseColorInput(event.target.value); setBaseColorError(false); }} onBlur={() => { const resolved = resolveColorInput(baseColorInput); if (resolved) { setBaseColor(resolved); setBaseColorInput(resolved); setBaseColorError(false); setGeneration(0); } else setBaseColorError(true); }} onKeyDown={(event) => { if (event.key === "Enter") { event.preventDefault(); event.currentTarget.blur(); } }} placeholder="e.g. coral or #1f6f5c" disabled={!isOwner} className={`w-40 font-mono text-xs uppercase ${baseColorError ? "border-destructive" : ""}`} /></div></div>
               {baseColorError && <p className="text-xs text-destructive">Enter any valid CSS colour name, hex value, rgb(...), or hsl(...) value.</p>}
