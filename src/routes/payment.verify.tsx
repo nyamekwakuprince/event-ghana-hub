@@ -6,8 +6,8 @@ import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/payment/verify")({
   validateSearch: (search: Record<string, unknown>) => ({
-    reference: typeof search.reference === "string" ? search.reference : "",
-    ticketCode: typeof search.ticketCode === "string" ? search.ticketCode : "",
+    reference: typeof search["reference"] === "string" ? search["reference"] : "",
+    ticketCode: typeof search["ticketCode"] === "string" ? search["ticketCode"] : "",
   }),
   component: PaymentVerificationPage,
 });
