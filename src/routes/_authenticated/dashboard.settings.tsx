@@ -30,7 +30,7 @@ function SettingsPage() {
   const [generation, setGeneration] = useState(0);
   const [advancedOpen, setAdvancedOpen] = useState(false);
   const [logo, setLogo] = useState<File | null>(null);
-  useEffect(() => { if (org) { const savedPalette = normalizeBrandPalette(org.brand_palette); setName(org.name); setBio(org.bio ?? ""); setPalette(savedPalette); setBaseColor(savedPalette.primary); setBaseColorInput(savedPalette.primary); } }, [org]);
+  useEffect(() => { if (org) { const savedPalette = normalizeBrandPalette(org.brand_palette); setName(org.name); setBio(org.bio ?? ""); setSubaccountCode(org.paystack_subaccount_code ?? ""); setPalette(savedPalette); setBaseColor(savedPalette.primary); setBaseColorInput(savedPalette.primary); } }, [org]);
 
   const candidates = generatePalettes(baseColor, generation);
 
