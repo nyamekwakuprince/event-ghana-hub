@@ -44,7 +44,7 @@ function SettingsPage() {
         const { error: uploadError } = await supabase.storage.from("org-logos").upload(logoPath, logo, { contentType: logo.type, upsert: false });
         if (uploadError) throw uploadError;
       }
-      const { error } = await supabase.from("organizations").update({ name: name.trim(), bio: bio.trim() || null, brand_palette: palette, logo_url: logoPath }).eq("id", org.id);
+      const { error } = await supabase.from("organizations").update({ name: name.trim(), bio: bio.trim() || null, brand_palette: palette, logo_url: logoPath, paystack_subaccount_code: subaccountCode.trim() || null }).eq("id", org.id);
       if (error) throw error;
     },
     onSuccess: () => { queryClient.invalidateQueries({ queryKey: ["my-organization"] }); queryClient.invalidateQueries({ queryKey: ["public-organization", org?.slug] }); setLogo(null); toast.success("Organization settings saved"); },
