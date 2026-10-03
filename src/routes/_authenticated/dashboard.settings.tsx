@@ -22,6 +22,7 @@ function SettingsPage() {
   const logoUrl = useLogoUrl(org?.logo_url);
   const [name, setName] = useState("");
   const [bio, setBio] = useState("");
+  const [subaccountCode, setSubaccountCode] = useState("");
   const [palette, setPalette] = useState<BrandPalette>(defaultBrandPalette);
   const [baseColor, setBaseColor] = useState(defaultBrandPalette.primary);
   const [baseColorInput, setBaseColorInput] = useState(defaultBrandPalette.primary);
