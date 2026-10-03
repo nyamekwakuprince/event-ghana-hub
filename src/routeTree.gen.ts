@@ -45,6 +45,7 @@ import { Route as AuthenticatedDashboardEventsNewRouteImport } from './routes/_a
 import { Route as AuthenticatedDashboardEventsPastRouteImport } from './routes/_authenticated/dashboard.events.past'
 import { Route as AuthenticatedDashboardEventsTrashRouteImport } from './routes/_authenticated/dashboard.events.trash'
 import { Route as AuthenticatedDashboardEventsUpcomingRouteImport } from './routes/_authenticated/dashboard.events.upcoming'
+import { Route as ApiPublicWebhooksPaystackRouteImport } from './routes/api/public/webhooks/paystack'
 import { Route as OSlugEventsIndexRouteImport } from './routes/o.$slug.events.index'
 import { Route as OSlugEventsEventSlugRouteImport } from './routes/o.$slug.events.$eventSlug'
 import { Route as AuthenticatedDashboardEventsEventIdIndexRouteImport } from './routes/_authenticated/dashboard.events.$eventId.index'
@@ -251,6 +252,12 @@ const AuthenticatedDashboardEventsUpcomingRoute =
     path: '/upcoming',
     getParentRoute: () => AuthenticatedDashboardEventsRoute,
   } as any)
+const ApiPublicWebhooksPaystackRoute =
+  ApiPublicWebhooksPaystackRouteImport.update({
+    id: '/api/public/webhooks/paystack',
+    path: '/api/public/webhooks/paystack',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const OSlugEventsIndexRoute = OSlugEventsIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -308,6 +315,7 @@ export interface FileRoutesByFullPath {
   '/dashboard/events/past': typeof AuthenticatedDashboardEventsPastRoute
   '/dashboard/events/trash': typeof AuthenticatedDashboardEventsTrashRoute
   '/dashboard/events/upcoming': typeof AuthenticatedDashboardEventsUpcomingRoute
+  '/api/public/webhooks/paystack': typeof ApiPublicWebhooksPaystackRoute
   '/o/$slug/events/$eventSlug': typeof OSlugEventsEventSlugRoute
   '/dashboard/checkin/': typeof AuthenticatedDashboardCheckinIndexRoute
   '/dashboard/events/': typeof AuthenticatedDashboardEventsIndexRoute
@@ -343,6 +351,7 @@ export interface FileRoutesByTo {
   '/dashboard/events/past': typeof AuthenticatedDashboardEventsPastRoute
   '/dashboard/events/trash': typeof AuthenticatedDashboardEventsTrashRoute
   '/dashboard/events/upcoming': typeof AuthenticatedDashboardEventsUpcomingRoute
+  '/api/public/webhooks/paystack': typeof ApiPublicWebhooksPaystackRoute
   '/o/$slug/events/$eventSlug': typeof OSlugEventsEventSlugRoute
   '/dashboard/checkin': typeof AuthenticatedDashboardCheckinIndexRoute
   '/dashboard/events': typeof AuthenticatedDashboardEventsIndexRoute
@@ -386,6 +395,7 @@ export interface FileRoutesById {
   '/_authenticated/dashboard/events/past': typeof AuthenticatedDashboardEventsPastRoute
   '/_authenticated/dashboard/events/trash': typeof AuthenticatedDashboardEventsTrashRoute
   '/_authenticated/dashboard/events/upcoming': typeof AuthenticatedDashboardEventsUpcomingRoute
+  '/api/public/webhooks/paystack': typeof ApiPublicWebhooksPaystackRoute
   '/o/$slug/events/$eventSlug': typeof OSlugEventsEventSlugRoute
   '/_authenticated/dashboard/checkin/': typeof AuthenticatedDashboardCheckinIndexRoute
   '/_authenticated/dashboard/events/': typeof AuthenticatedDashboardEventsIndexRoute
@@ -429,6 +439,7 @@ export interface FileRouteTypes {
     | '/dashboard/events/past'
     | '/dashboard/events/trash'
     | '/dashboard/events/upcoming'
+    | '/api/public/webhooks/paystack'
     | '/o/$slug/events/$eventSlug'
     | '/dashboard/checkin/'
     | '/dashboard/events/'
@@ -464,6 +475,7 @@ export interface FileRouteTypes {
     | '/dashboard/events/past'
     | '/dashboard/events/trash'
     | '/dashboard/events/upcoming'
+    | '/api/public/webhooks/paystack'
     | '/o/$slug/events/$eventSlug'
     | '/dashboard/checkin'
     | '/dashboard/events'
@@ -506,6 +518,7 @@ export interface FileRouteTypes {
     | '/_authenticated/dashboard/events/past'
     | '/_authenticated/dashboard/events/trash'
     | '/_authenticated/dashboard/events/upcoming'
+    | '/api/public/webhooks/paystack'
     | '/o/$slug/events/$eventSlug'
     | '/_authenticated/dashboard/checkin/'
     | '/_authenticated/dashboard/events/'
@@ -523,6 +536,7 @@ export interface RootRouteChildren {
   OSlugRoute: typeof OSlugRouteWithChildren
   PaymentVerifyRoute: typeof PaymentVerifyRoute
   TicketsTicketCodeRoute: typeof TicketsTicketCodeRoute
+  ApiPublicWebhooksPaystackRoute: typeof ApiPublicWebhooksPaystackRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -779,6 +793,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AuthenticatedDashboardEventsUpcomingRouteImport
       parentRoute: typeof AuthenticatedDashboardEventsRoute
     }
+    '/api/public/webhooks/paystack': {
+      id: '/api/public/webhooks/paystack'
+      path: '/api/public/webhooks/paystack'
+      fullPath: '/api/public/webhooks/paystack'
+      preLoaderRoute: typeof ApiPublicWebhooksPaystackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/o/$slug/events/': {
       id: '/o/$slug/events/'
       path: '/'
@@ -986,6 +1007,7 @@ const rootRouteChildren: RootRouteChildren = {
   OSlugRoute: OSlugRouteWithChildren,
   PaymentVerifyRoute: PaymentVerifyRoute,
   TicketsTicketCodeRoute: TicketsTicketCodeRoute,
+  ApiPublicWebhooksPaystackRoute: ApiPublicWebhooksPaystackRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
