@@ -1,8 +1,9 @@
 import { createFileRoute, Link, notFound } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
-import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
+import { TicketQrCode } from "@/components/ticket-qr-code";
+import { supabase } from "@/integrations/supabase/client";
 import { downloadTicketPdf, type TicketPdfData } from "@/lib/ticket-pdf";
 
 export const Route = createFileRoute("/tickets/$ticketCode")({
@@ -17,36 +18,32 @@ type TicketDetails = TicketPdfData;
 function TicketConfirmationPage() {
   const { ticketCode } = Route.useParams();
   const [ticket, setTicket] = useState<TicketDetails | null>(null);
-  const [qr, setQr] = useState("");
   const [loading, setLoading] = useState(true);
+  const [loadError, setLoadError] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
 
   useEffect(() => {
-    function loadTicket() {
-      try {
-        const stored = sessionStorage.getItem("eventhub_last_ticket");
-        const found = stored ? (JSON.parse(stored) as TicketDetails) : null;
-        const matchingTicket = found?.ticketCode === ticketCode ? found : null;
-        setTicket(matchingTicket);
-        if (matchingTicket) {
-          void import("qrcode")
-            .then(({ default: QRCode }) =>
-              QRCode.toDataURL(matchingTicket.ticketCode, { width: 300, margin: 1 }),
-            )
-            .then(setQr)
-            .catch((error: unknown) => {
-              console.error("[ticket] QR code generation failed", error);
-              toast.error("Could not generate the ticket QR code. Please try downloading the ticket PDF.");
-            });
+    let active = true;
+    supabase.functions
+      .invoke<{ ticket: TicketDetails }>("ticket-confirmation", { body: { ticketCode } })
+      .then(({ data, error }) => {
+        if (!active) return;
+        if (error) throw error;
+        if (!data?.ticket) throw new Error("Ticket details were not returned.");
+        setTicket(data.ticket);
+      })
+      .catch((error: unknown) => {
+        if (!active) return;
+        setLoadError(error instanceof Error ? error.message : "Unable to load this ticket.");
+      })
+      .finally(() => {
+        if (active) {
+          setLoading(false);
         }
-      } catch {
-        setTicket(null);
-      } finally {
-        setLoading(false);
-      }
-    }
-
-    loadTicket();
+      });
+    return () => {
+      active = false;
+    };
   }, [ticketCode]);
 
   async function handleDownload() {
@@ -67,8 +64,9 @@ function TicketConfirmationPage() {
     return (
       <div className="mx-auto max-w-2xl px-4 py-12 text-center">
         <div className="surface-card p-8">
-          <h1 className="font-display text-3xl font-semibold text-primary">Ticket not found</h1>
-          <p className="mt-3 text-muted-foreground">This ticket code is invalid or has expired.</p>
+          <h1 className="font-display text-3xl font-semibold text-primary">Ticket unavailable</h1>
+          <p className="mt-3 text-muted-foreground">{loadError ?? "Ticket details could not be loaded."}</p>
+          <Button className="mt-5" variant="outline" asChild><Link to="/">Back to EventHub</Link></Button>
         </div>
       </div>
     );
@@ -100,7 +98,7 @@ function TicketConfirmationPage() {
             </dl>
           </div>
           <div className="flex flex-col items-center justify-center rounded-xl border border-border bg-background p-4">
-            {qr && <img src={qr} alt="Ticket QR code" className="h-40 w-40 rounded-md bg-white p-2" />}
+            <TicketQrCode ticketCode={ticket.ticketCode} width={160} className="rounded-md bg-white p-2" />
             <div className="mt-4 text-center">
               <p className="text-xs uppercase tracking-[0.18em] text-muted-foreground">Ticket code</p>
               <p className="mt-1 font-mono text-lg font-semibold text-primary">{ticket.ticketCode}</p>

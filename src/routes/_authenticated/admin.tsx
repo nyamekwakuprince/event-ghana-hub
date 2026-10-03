@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 import { createFileRoute, useNavigate } from "@tanstack/react-router";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { Copy, LogOut, Plus } from "lucide-react";
+import { Copy, LogOut, Plus, Save } from "lucide-react";
 import { toast } from "sonner";
 
 import { Brand } from "@/components/brand";
@@ -50,6 +50,7 @@ function AdminPage() {
   const [feePercent, setFeePercent] = useState("7");
   const [ownerEmail, setOwnerEmail] = useState("");
   const [inviteLink, setInviteLink] = useState<string | null>(null);
+  const [subaccountCodes, setSubaccountCodes] = useState<Record<string, string>>({});
 
   const orgs = useQuery({
     queryKey: ["organizations"],
@@ -57,11 +58,26 @@ function AdminPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("organizations")
-        .select("id, name, slug, status, platform_fee_percent, created_at")
+        .select("id, name, slug, status, platform_fee_percent, paystack_subaccount_code, created_at")
         .order("created_at", { ascending: false });
       if (error) throw error;
       return data;
     },
+  });
+
+  const saveSubaccountCode = useMutation({
+    mutationFn: async ({ organizationId, code }: { organizationId: string; code: string }) => {
+      const { error } = await supabase
+        .from("organizations")
+        .update({ paystack_subaccount_code: code.trim() || null })
+        .eq("id", organizationId);
+      if (error) throw error;
+    },
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["organizations"] });
+      toast.success("Paystack subaccount code saved");
+    },
+    onError: (error: Error) => toast.error(error.message),
   });
 
   const createOrg = useMutation({
@@ -246,7 +262,8 @@ function AdminPage() {
 
         <section className="surface-card overflow-hidden">
           <div className="border-b border-border/60 px-5 py-4">
-            <h2 className="text-lg font-semibold">All organizations</h2>
+            <h2 className="text-lg font-semibold">Organizations and Paystack subaccounts</h2>
+            <p className="mt-1 text-sm text-muted-foreground">Platform admins only. Enter each organizer’s subaccount code after creating it in Paystack.</p>
           </div>
           {orgs.isLoading && <p className="p-5 text-sm text-muted-foreground">Loading…</p>}
           {orgs.data?.length === 0 && (
@@ -266,6 +283,28 @@ function AdminPage() {
                   <Badge variant="secondary">{org.status}</Badge>
                   <span>{org.platform_fee_percent}% platform fee</span>
                 </div>
+                <form
+                  className="flex w-full gap-2 sm:max-w-md"
+                  onSubmit={(event) => {
+                    event.preventDefault();
+                    saveSubaccountCode.mutate({
+                      organizationId: org.id,
+                      code: subaccountCodes[org.id] ?? org.paystack_subaccount_code ?? "",
+                    });
+                  }}
+                >
+                  <Input
+                    aria-label={`${org.name} Paystack subaccount code`}
+                    value={subaccountCodes[org.id] ?? org.paystack_subaccount_code ?? ""}
+                    onChange={(event) => setSubaccountCodes((current) => ({ ...current, [org.id]: event.target.value }))}
+                    placeholder="ACCT_..."
+                    className="font-mono text-xs"
+                  />
+                  <Button type="submit" variant="outline" size="sm" disabled={saveSubaccountCode.isPending}>
+                    <Save className="size-4" />
+                    Save
+                  </Button>
+                </form>
               </li>
             ))}
           </ul>

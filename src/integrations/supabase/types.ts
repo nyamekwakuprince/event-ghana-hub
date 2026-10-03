@@ -620,6 +620,21 @@ export type Database = {
       }
       purge_expired_deleted_events: { Args: never; Returns: number }
       purge_expired_deleted_gallery_photos: { Args: never; Returns: number }
+      create_paystack_order: {
+        Args: { p_ticket_code: string }
+        Returns: {
+          order_id: string
+          reference: string
+          amount_subunits: number
+          fee_subunits: number
+          buyer_email: string
+          subaccount_code: string
+        }[]
+      }
+      complete_paystack_order: {
+        Args: { p_reference: string; p_amount_subunits: number }
+        Returns: boolean
+      }
       register_for_event: {
         Args: {
           p_buyer_email: string

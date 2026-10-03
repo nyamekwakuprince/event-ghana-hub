@@ -24,3 +24,24 @@ cd <repository-name>
 npm i
 npm run dev
 ```
+
+## Paystack checkout
+
+Paid checkout uses Supabase Edge Functions. Apply the database migrations, set
+the production/test Paystack secret and the public application origin as
+Supabase function secrets, then deploy `initialize-payment`, `verify-payment`,
+`ticket-confirmation`, and `paystack-webhook`. For example:
+
+```sh
+supabase secrets set PAYSTACK_SECRET_KEY=<paystack-test-or-live-secret> APP_BASE_URL=https://your-app.example
+supabase functions deploy initialize-payment
+supabase functions deploy verify-payment
+supabase functions deploy ticket-confirmation
+supabase functions deploy paystack-webhook
+```
+
+Configure the Paystack webhook URL as
+`https://<project-ref>.supabase.co/functions/v1/paystack-webhook`. The
+platform-admin-only organization management page accepts each organization's
+Paystack subaccount code. Never put the Paystack secret in client-side
+environment variables or commit it to the repository.

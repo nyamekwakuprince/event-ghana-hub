@@ -17,6 +17,7 @@ import { Route as AuthenticatedDashboardRouteImport } from './routes/_authentica
 import { Route as CheckoutTicketCodeRouteImport } from './routes/checkout.$ticketCode'
 import { Route as InviteTokenRouteImport } from './routes/invite.$token'
 import { Route as OSlugRouteImport } from './routes/o.$slug'
+import { Route as PaymentVerifyRouteImport } from './routes/payment.verify'
 import { Route as TicketsTicketCodeRouteImport } from './routes/tickets.$ticketCode'
 import { Route as AuthenticatedDashboardIndexRouteImport } from './routes/_authenticated/dashboard.index'
 import { Route as AuthenticatedDashboardAttendeesRouteImport } from './routes/_authenticated/dashboard.attendees'
@@ -86,6 +87,11 @@ const InviteTokenRoute = InviteTokenRouteImport.update({
 const OSlugRoute = OSlugRouteImport.update({
   id: '/o/$slug',
   path: '/o/$slug',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const PaymentVerifyRoute = PaymentVerifyRouteImport.update({
+  id: '/payment/verify',
+  path: '/payment/verify',
   getParentRoute: () => rootRouteImport,
 } as any)
 const TicketsTicketCodeRoute = TicketsTicketCodeRouteImport.update({
@@ -276,6 +282,7 @@ export interface FileRoutesByFullPath {
   '/checkout/$ticketCode': typeof CheckoutTicketCodeRoute
   '/invite/$token': typeof InviteTokenRoute
   '/o/$slug': typeof OSlugRouteWithChildren
+  '/payment/verify': typeof PaymentVerifyRoute
   '/tickets/$ticketCode': typeof TicketsTicketCodeRoute
   '/dashboard/attendees': typeof AuthenticatedDashboardAttendeesRouteWithChildren
   '/dashboard/checkin': typeof AuthenticatedDashboardCheckinRouteWithChildren
@@ -314,6 +321,7 @@ export interface FileRoutesByTo {
   '/admin': typeof AuthenticatedAdminRoute
   '/checkout/$ticketCode': typeof CheckoutTicketCodeRoute
   '/invite/$token': typeof InviteTokenRoute
+  '/payment/verify': typeof PaymentVerifyRoute
   '/tickets/$ticketCode': typeof TicketsTicketCodeRoute
   '/dashboard/attendees': typeof AuthenticatedDashboardAttendeesRouteWithChildren
   '/dashboard/gallery': typeof AuthenticatedDashboardGalleryRoute
@@ -352,6 +360,7 @@ export interface FileRoutesById {
   '/checkout/$ticketCode': typeof CheckoutTicketCodeRoute
   '/invite/$token': typeof InviteTokenRoute
   '/o/$slug': typeof OSlugRouteWithChildren
+  '/payment/verify': typeof PaymentVerifyRoute
   '/tickets/$ticketCode': typeof TicketsTicketCodeRoute
   '/_authenticated/dashboard/attendees': typeof AuthenticatedDashboardAttendeesRouteWithChildren
   '/_authenticated/dashboard/checkin': typeof AuthenticatedDashboardCheckinRouteWithChildren
@@ -394,6 +403,7 @@ export interface FileRouteTypes {
     | '/checkout/$ticketCode'
     | '/invite/$token'
     | '/o/$slug'
+    | '/payment/verify'
     | '/tickets/$ticketCode'
     | '/dashboard/attendees'
     | '/dashboard/checkin'
@@ -432,6 +442,7 @@ export interface FileRouteTypes {
     | '/admin'
     | '/checkout/$ticketCode'
     | '/invite/$token'
+    | '/payment/verify'
     | '/tickets/$ticketCode'
     | '/dashboard/attendees'
     | '/dashboard/gallery'
@@ -469,6 +480,7 @@ export interface FileRouteTypes {
     | '/checkout/$ticketCode'
     | '/invite/$token'
     | '/o/$slug'
+    | '/payment/verify'
     | '/tickets/$ticketCode'
     | '/_authenticated/dashboard/attendees'
     | '/_authenticated/dashboard/checkin'
@@ -509,6 +521,7 @@ export interface RootRouteChildren {
   CheckoutTicketCodeRoute: typeof CheckoutTicketCodeRoute
   InviteTokenRoute: typeof InviteTokenRoute
   OSlugRoute: typeof OSlugRouteWithChildren
+  PaymentVerifyRoute: typeof PaymentVerifyRoute
   TicketsTicketCodeRoute: typeof TicketsTicketCodeRoute
 }
 
@@ -568,6 +581,13 @@ declare module '@tanstack/react-router' {
       path: '/o/$slug'
       fullPath: '/o/$slug'
       preLoaderRoute: typeof OSlugRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/payment/verify': {
+      id: '/payment/verify'
+      path: '/payment/verify'
+      fullPath: '/payment/verify'
+      preLoaderRoute: typeof PaymentVerifyRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/tickets/$ticketCode': {
@@ -964,6 +984,7 @@ const rootRouteChildren: RootRouteChildren = {
   CheckoutTicketCodeRoute: CheckoutTicketCodeRoute,
   InviteTokenRoute: InviteTokenRoute,
   OSlugRoute: OSlugRouteWithChildren,
+  PaymentVerifyRoute: PaymentVerifyRoute,
   TicketsTicketCodeRoute: TicketsTicketCodeRoute,
 }
 export const routeTree = rootRouteImport

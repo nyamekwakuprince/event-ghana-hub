@@ -4,7 +4,16 @@ import { Check, ChevronDown, Copy, Download, FileDown, Search, Ticket, Users } f
 import { useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
+import { TicketQrCode } from "@/components/ticket-qr-code";
 import { supabase } from "@/integrations/supabase/client";
 import { downloadCsv } from "@/lib/csv";
 import { useMyOrg } from "@/lib/org";
@@ -23,6 +32,7 @@ type TicketRecord = {
   buyer_name: string;
   buyer_email: string;
   buyer_phone: string | null;
+  check_in_count: number;
   quantity: number;
   status: "valid" | "used" | "cancelled";
   payment_status: "free" | "pending" | "paid";
@@ -43,6 +53,7 @@ export function TicketsPage({ initialFilter = "all" }: { initialFilter?: StatusF
   const [eventFilter, setEventFilter] = useState("");
   const [statusFilter, setStatusFilter] = useState<StatusFilter>(initialFilter);
   const [selected, setSelected] = useState<string[]>([]);
+  const [detailTicket, setDetailTicket] = useState<RosterRow | null>(null);
   const [copiedId, setCopiedId] = useState<string | null>(null);
   useEffect(() => setStatusFilter(initialFilter), [initialFilter]);
 
@@ -83,7 +94,7 @@ export function TicketsPage({ initialFilter = "all" }: { initialFilter?: StatusF
 
   async function fetchRosterPage(offset: number, pageSize: number): Promise<RosterRow[]> {
     if (!org || !eventIds.length) return [];
-    let query = supabase.from("tickets").select("id, event_id, ticket_tier_id, ticket_code, buyer_name, buyer_email, buyer_phone, quantity, status, payment_status, created_at").in("event_id", eventIds);
+    let query = supabase.from("tickets").select("id, event_id, ticket_tier_id, ticket_code, buyer_name, buyer_email, buyer_phone, check_in_count, quantity, status, payment_status, created_at").in("event_id", eventIds);
     if (eventFilter) query = query.eq("event_id", eventFilter);
     if (statusFilter === "paid") query = query.eq("payment_status", "paid");
     if (statusFilter === "free") query = query.eq("payment_status", "free");
@@ -209,10 +220,44 @@ export function TicketsPage({ initialFilter = "all" }: { initialFilter?: StatusF
             const admitted = ticket.status === "used" ? totalAdmits : 0;
             const statusLabel = ticket.status === "used" ? "Checked in" : ticket.status === "cancelled" ? "Cancelled" : ticket.payment_status === "pending" ? "Pending" : "Confirmed";
             const statusClass = ticket.status === "cancelled" ? "bg-destructive/10 text-destructive" : ticket.status === "used" ? "bg-primary/10 text-primary" : ticket.payment_status === "pending" ? "bg-secondary text-muted-foreground" : "bg-success/10 text-success";
-            return <tr key={ticket.id} className="hover:bg-secondary/20"><td className="px-3 py-3 align-top"><input type="checkbox" checked={rowChecked} onChange={(event) => setSelected((current) => { if (event.target.checked) return [...current, ticket.id]; else return current.filter(id => id !== ticket.id); })} aria-label={`Select ${ticket.buyer_name}`} /></td><td className="px-3 py-3 align-top"><p className="font-medium">{ticket.buyer_name}</p><p className="text-xs text-muted-foreground">{ticket.buyer_email}</p>{ticket.buyer_phone && <p className="text-xs text-muted-foreground">{ticket.buyer_phone}</p>}</td><td className="px-3 py-3 align-top"><p className="font-medium">{ticket.event_title}</p><p className="text-xs text-muted-foreground">{ticket.event_starts_at ? new Date(ticket.event_starts_at).toLocaleString() : "Date TBC"}</p></td><td className="px-3 py-3 align-top"><p>{ticket.ticket_tier_name}</p><p className="text-xs text-muted-foreground">{ticket.payment_status === "free" || ticket.ticket_price === 0 ? "Free" : `GHS ${ticket.ticket_price.toFixed(2)}`}</p></td><td className="px-3 py-3 align-top"><div className="flex items-center gap-1"><code className="break-all rounded bg-secondary px-1.5 py-1 text-[11px]">{ticket.ticket_code}</code><Button type="button" variant="ghost" size="icon" className="size-7 shrink-0" onClick={() => void copyTicketCode(ticket)} aria-label={`Copy ticket code ${ticket.ticket_code}`}>{copiedId === ticket.id ? <Check /> : <Copy />}</Button></div></td><td className="px-3 py-3 align-top"><span className={`inline-flex rounded-full px-2 py-1 text-[10px] font-semibold ${statusClass}`}>{statusLabel}</span></td><td className="px-3 py-3 align-top text-xs text-muted-foreground">{admitted}/{totalAdmits} admitted</td><td className="px-3 py-3 text-right align-top"><Button type="button" variant="outline" size="icon" className="size-8" onClick={() => downloadPdf(ticket)} aria-label={`Download ticket PDF for ${ticket.buyer_name}`}><Download /></Button></td></tr>;
+            return <tr key={ticket.id} tabIndex={0} aria-label={`View ticket details for ${ticket.buyer_name}`} onClick={() => setDetailTicket(ticket)} onKeyDown={(event) => { if (event.target === event.currentTarget && (event.key === "Enter" || event.key === " ")) { event.preventDefault(); setDetailTicket(ticket); } }} className="cursor-pointer hover:bg-secondary/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-primary"><td className="px-3 py-3 align-top"><input type="checkbox" checked={rowChecked} onClick={(event) => event.stopPropagation()} onChange={(event) => setSelected((current) => { if (event.target.checked) return [...current, ticket.id]; else return current.filter(id => id !== ticket.id); })} aria-label={`Select ${ticket.buyer_name}`} /></td><td className="px-3 py-3 align-top"><p className="font-medium">{ticket.buyer_name}</p><p className="text-xs text-muted-foreground">{ticket.buyer_email}</p>{ticket.buyer_phone && <p className="text-xs text-muted-foreground">{ticket.buyer_phone}</p>}</td><td className="px-3 py-3 align-top"><p className="font-medium">{ticket.event_title}</p><p className="text-xs text-muted-foreground">{ticket.event_starts_at ? new Date(ticket.event_starts_at).toLocaleString() : "Date TBC"}</p></td><td className="px-3 py-3 align-top"><p>{ticket.ticket_tier_name}</p><p className="text-xs text-muted-foreground">{ticket.payment_status === "free" || ticket.ticket_price === 0 ? "Free" : `GHS ${ticket.ticket_price.toFixed(2)}`}</p></td><td className="px-3 py-3 align-top"><div className="flex items-center gap-1"><code className="break-all rounded bg-secondary px-1.5 py-1 text-[11px]">{ticket.ticket_code}</code><Button type="button" variant="ghost" size="icon" className="size-7 shrink-0" onClick={(event) => { event.stopPropagation(); void copyTicketCode(ticket); }} aria-label={`Copy ticket code ${ticket.ticket_code}`}>{copiedId === ticket.id ? <Check /> : <Copy />}</Button></div></td><td className="px-3 py-3 align-top"><span className={`inline-flex rounded-full px-2 py-1 text-[10px] font-semibold ${statusClass}`}>{statusLabel}</span></td><td className="px-3 py-3 align-top text-xs text-muted-foreground">{admitted}/{totalAdmits} admitted</td><td className="px-3 py-3 text-right align-top"><Button type="button" variant="outline" size="icon" className="size-8" onClick={(event) => { event.stopPropagation(); downloadPdf(ticket); }} aria-label={`Download ticket PDF for ${ticket.buyer_name}`}><Download /></Button></td></tr>;
           })}{!roster.isLoading && rows.length === 0 && <tr><td colSpan={8} className="px-4 py-12 text-center text-sm text-muted-foreground">{search || eventFilter || statusFilter !== "all" ? "No attendees match these filters." : "No tickets have been registered yet."}</td></tr>}</tbody>
         </table>
       </div>
+      <Dialog open={!!detailTicket} onOpenChange={(open) => { if (!open) setDetailTicket(null); }}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto sm:max-w-2xl">
+          {detailTicket && (() => {
+            const totalAdmits = detailTicket.quantity * detailTicket.admits_per_ticket;
+            const statusLabel = detailTicket.status === "used" ? "Checked in" : detailTicket.status === "cancelled" ? "Cancelled" : detailTicket.payment_status === "pending" ? "Pending" : "Confirmed";
+            const statusClass = detailTicket.status === "cancelled" ? "bg-destructive/10 text-destructive" : detailTicket.status === "used" ? "bg-primary/10 text-primary" : detailTicket.payment_status === "pending" ? "bg-secondary text-muted-foreground" : "bg-success/10 text-success";
+            return <>
+              <DialogHeader>
+                <DialogTitle>Attendee details</DialogTitle>
+                <DialogDescription>Ticket information for {detailTicket.buyer_name}.</DialogDescription>
+              </DialogHeader>
+              <div className="grid gap-6 sm:grid-cols-[1fr_auto]">
+                <dl className="grid content-start gap-4 text-sm sm:grid-cols-2">
+                  <div><dt className="text-xs font-semibold uppercase text-muted-foreground">Buyer</dt><dd className="mt-1 font-medium">{detailTicket.buyer_name}</dd></div>
+                  <div><dt className="text-xs font-semibold uppercase text-muted-foreground">Email</dt><dd className="mt-1 break-all font-medium">{detailTicket.buyer_email}</dd></div>
+                  <div><dt className="text-xs font-semibold uppercase text-muted-foreground">Phone</dt><dd className="mt-1 font-medium">{detailTicket.buyer_phone || "Not provided"}</dd></div>
+                  <div><dt className="text-xs font-semibold uppercase text-muted-foreground">Event</dt><dd className="mt-1 font-medium">{detailTicket.event_title}</dd><dd className="mt-1 text-muted-foreground">{detailTicket.event_starts_at ? new Date(detailTicket.event_starts_at).toLocaleString() : "Date TBC"}</dd></div>
+                  <div><dt className="text-xs font-semibold uppercase text-muted-foreground">Ticket tier</dt><dd className="mt-1 font-medium">{detailTicket.ticket_tier_name}</dd><dd className="mt-1 text-muted-foreground">{detailTicket.payment_status === "free" || detailTicket.ticket_price === 0 ? "Free" : `GHS ${detailTicket.ticket_price.toFixed(2)}`}</dd></div>
+                  <div><dt className="text-xs font-semibold uppercase text-muted-foreground">Status</dt><dd className="mt-1"><span className={`inline-flex rounded-full px-2 py-1 text-xs font-semibold ${statusClass}`}>{statusLabel}</span></dd></div>
+                  <div><dt className="text-xs font-semibold uppercase text-muted-foreground">Check-in progress</dt><dd className="mt-1 font-medium">{detailTicket.check_in_count}/{totalAdmits} admitted</dd></div>
+                  <div className="sm:col-span-2"><dt className="text-xs font-semibold uppercase text-muted-foreground">Ticket code</dt><dd className="mt-1 break-all font-mono font-medium">{detailTicket.ticket_code}</dd></div>
+                </dl>
+                <div className="flex flex-col items-center gap-2">
+                  <TicketQrCode ticketCode={detailTicket.ticket_code} width={180} className="rounded-md bg-white p-2" />
+                  <span className="text-xs text-muted-foreground">Scan ticket code</span>
+                </div>
+              </div>
+              <DialogFooter>
+                <Button type="button" onClick={() => downloadPdf(detailTicket)}><Download />Download PDF</Button>
+              </DialogFooter>
+            </>;
+          })()}
+        </DialogContent>
+      </Dialog>
       <div className="mt-4 flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between"><div className="flex flex-wrap items-center gap-2"><Button variant="outline" onClick={() => void exportCsv()} disabled={roster.isLoading || events.isLoading}><FileDown />Export CSV</Button><Button variant="outline" type="button" onClick={(e) => { e.preventDefault(); e.stopPropagation(); console.log("CLEAR CLICKED, current selected:", selected); setSelected((prev) => { console.log("setSelected called, prev:", prev, "new: []"); return []; }); }} disabled={selected.length === 0}>Clear selected ({selected.length})</Button></div><p className="text-xs text-muted-foreground">Showing {rows.length} attendee records{roster.hasNextPage ? "" : " · All results loaded"}</p>{roster.hasNextPage && <Button variant="outline" onClick={() => void roster.fetchNextPage()} disabled={roster.isFetchingNextPage}>{roster.isFetchingNextPage ? "Loading..." : "Load more"}</Button>}</div>
     </DashboardContent>
   </>;
