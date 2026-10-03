@@ -12,7 +12,6 @@ export type MyOrg = {
   brand_palette: BrandPalette;
   status: string;
   platform_fee_percent: number;
-  paystack_subaccount_code: string | null;
 };
 
 export type BrandPalette = {
@@ -78,7 +77,7 @@ export function useMyOrg() {
       const result = await supabase
         .from("organization_members")
         .select(
-          "role, organizations(id, name, slug, bio, logo_url, brand_palette, status, platform_fee_percent, paystack_subaccount_code)",
+          "role, organizations(id, name, slug, bio, logo_url, brand_palette, status, platform_fee_percent)",
         )
         .eq("user_id", userId)
         .limit(1)
