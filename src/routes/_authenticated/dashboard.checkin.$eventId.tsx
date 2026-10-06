@@ -197,7 +197,7 @@ function CheckinEventPage() {
     },
   });
 
-  const eventEnded = event.data ? new Date(event.data.sale_cutoff_at) <= new Date() : false;
+  const eventEnded = event.data ? isEventPast(event.data.sale_cutoff_at) : false;
 
   /* ── Stop camera if event has ended ── */
   useEffect(() => {

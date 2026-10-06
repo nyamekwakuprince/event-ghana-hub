@@ -49,7 +49,8 @@ export function getScheduleChangeDeadline(originalScheduledDate: string): Date {
   return accraWallTimeToDate(year, month, day + 5, 12);
 }
 
-export function isEventPast(saleCutoffAt: string, now = Date.now()): boolean {
+export function isEventPast(saleCutoffAt: string | null, now = Date.now()): boolean {
+  if (!saleCutoffAt) return false;
   return new Date(saleCutoffAt).getTime() <= now;
 }
 

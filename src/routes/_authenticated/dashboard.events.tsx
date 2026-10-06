@@ -102,12 +102,12 @@ export function EventsSummaryPage() {
       const rows = data ?? [];
       const publishedEvents = rows.filter((event) => event.status === "published");
       const upcomingEvents = publishedEvents.filter(
-        (event) => new Date(event.sale_cutoff_at).getTime() > now,
+        (event) => !isEventPast(event.sale_cutoff_at, now),
       );
       return {
         upcoming: upcomingEvents.length,
         allDrafts: rows.filter((event) => event.status === "draft").length,
-        past: publishedEvents.filter((event) => new Date(event.sale_cutoff_at).getTime() <= now)
+        past: publishedEvents.filter((event) => isEventPast(event.sale_cutoff_at, now))
           .length,
       };
     },
@@ -1112,7 +1112,7 @@ export function EventForm({
           .eq("id", eventId);
         if (error) throw error;
       } else {
-        const { data, error } = await supabase.from("events").insert(values).select("id").single();
+        const { data, error } = await supabase.from("events").insert({ ...values, original_scheduled_date: values.starts_at.slice(0, 10) }).select("id").single();
         if (error) throw error;
         if (!data) throw new Error("Event was not created.");
         eventId = data.id;
