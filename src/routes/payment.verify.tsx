@@ -26,23 +26,36 @@ function PaymentVerificationPage() {
       return;
     }
     supabase.functions
-      .invoke<{ status: "paid" | "failed"; message?: string; ticketCode?: string }>("verify-payment", {
-        body: { reference, ticketCode },
-      })
+      .invoke<{ status: "paid" | "failed"; message?: string; ticketCode?: string }>(
+        "verify-payment",
+        {
+          body: { reference, ticketCode },
+        },
+      )
       .then(({ data, error }) => {
         if (!active) return;
         if (error) throw error;
         if (data?.status === "paid" && data.ticketCode) {
           setMessage("Payment confirmed. Opening your ticket…");
-          void navigate({ to: "/tickets/$ticketCode", params: { ticketCode: data.ticketCode }, replace: true });
+          void navigate({
+            to: "/tickets/$ticketCode",
+            params: { ticketCode: data.ticketCode },
+            replace: true,
+          });
           return;
         }
-        setMessage(data?.message ?? "Payment was not completed. You can return to checkout and try again.");
+        setMessage(
+          data?.message ?? "Payment was not completed. You can return to checkout and try again.",
+        );
         setFailed(true);
       })
       .catch((cause: unknown) => {
         if (!active) return;
-        setMessage(cause instanceof Error ? cause.message : "We could not verify your payment. Please try again.");
+        setMessage(
+          cause instanceof Error
+            ? cause.message
+            : "We could not verify your payment. Please try again.",
+        );
         setFailed(true);
       });
     return () => {
@@ -53,16 +66,28 @@ function PaymentVerificationPage() {
   return (
     <div className="mx-auto max-w-2xl px-4 py-12 sm:px-8">
       <div className="surface-card p-8 text-center">
-        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Payment verification</p>
-        <h1 className="mt-3 font-display text-3xl font-semibold text-primary">{failed ? "Payment not confirmed" : "Almost there"}</h1>
+        <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
+          Payment verification
+        </p>
+        <h1 className="mt-3 font-display text-3xl font-semibold text-primary">
+          {failed ? "Payment not confirmed" : "Almost there"}
+        </h1>
         <p className="mt-4 text-sm text-muted-foreground">{message}</p>
         {failed && ticketCode && (
           <div className="mt-6">
-            <Button asChild><Link to="/checkout/$ticketCode" params={{ ticketCode }}>Return to checkout</Link></Button>
+            <Button asChild>
+              <Link to="/checkout/$ticketCode" params={{ ticketCode }}>
+                Return to checkout
+              </Link>
+            </Button>
           </div>
         )}
         {failed && !ticketCode && (
-          <div className="mt-6"><Button variant="outline" asChild><Link to="/">Return to EventHub</Link></Button></div>
+          <div className="mt-6">
+            <Button variant="outline" asChild>
+              <Link to="/">Return to EventHub</Link>
+            </Button>
+          </div>
         )}
       </div>
     </div>

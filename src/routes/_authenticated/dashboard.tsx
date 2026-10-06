@@ -1,5 +1,16 @@
 import { createFileRoute, Link, Outlet, useNavigate, useRouterState } from "@tanstack/react-router";
-import { ArrowLeft, BarChart3, CalendarDays, CircleDollarSign, Image, LogOut, QrCode, Search, Settings, Users } from "lucide-react";
+import {
+  ArrowLeft,
+  BarChart3,
+  CalendarDays,
+  CircleDollarSign,
+  Image,
+  LogOut,
+  QrCode,
+  Search,
+  Settings,
+  Users,
+} from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { toast } from "sonner";
 
@@ -28,7 +39,9 @@ const navigation = [
 
 function DashboardLayout() {
   const navigate = useNavigate();
-  const isEventTrash = useRouterState({ select: (state) => state.location.pathname === "/dashboard/events/trash" });
+  const isEventTrash = useRouterState({
+    select: (state) => state.location.pathname === "/dashboard/events/trash",
+  });
   const { org, role, error, loading } = useMyOrg();
 
   async function signOut() {
@@ -50,30 +63,49 @@ function DashboardLayout() {
   }
 
   return (
-    <div className="org-themed min-h-screen bg-background md:grid md:grid-cols-[12rem_1fr]" style={brandStyle(org.brand_palette)}>
+    <div
+      className="org-themed min-h-screen bg-background md:grid md:grid-cols-[12rem_1fr]"
+      style={brandStyle(org.brand_palette)}
+    >
       <aside className="border-b border-sidebar-border bg-sidebar md:flex md:min-h-screen md:flex-col md:border-b-0 md:border-r">
         <div className="flex items-center justify-between px-4 py-4 md:block md:px-3">
           <Brand to="/dashboard" />
-          <div className="flex items-center gap-1 md:hidden"><Link to="/o/$slug" params={{ slug: org.slug }} className="inline-flex items-center gap-2 px-2 py-2 text-sm font-medium text-foreground"><ArrowLeft className="size-4" />Back</Link><Button variant="ghost" size="icon" onClick={signOut} aria-label="Sign out"><LogOut /></Button></div>
+          <div className="flex items-center gap-1 md:hidden">
+            <Link
+              to="/o/$slug"
+              params={{ slug: org.slug }}
+              className="inline-flex items-center gap-2 px-2 py-2 text-sm font-medium text-foreground"
+            >
+              <ArrowLeft className="size-4" />
+              Back
+            </Link>
+            <Button variant="ghost" size="icon" onClick={signOut} aria-label="Sign out">
+              <LogOut />
+            </Button>
+          </div>
         </div>
         <div className="hidden border-y border-sidebar-border px-3 py-4 md:block">
           <p className="truncate font-display font-semibold">{org.name}</p>
-          <p className="mt-1 text-xs text-muted-foreground">{role === "org_owner" ? "Owner" : "Team member"}</p>
+          <p className="mt-1 text-xs text-muted-foreground">
+            {role === "org_owner" ? "Owner" : "Team member"}
+          </p>
         </div>
         <nav className="flex flex-col gap-1 px-3 pb-3 md:flex-1 md:py-5">
           {navigation.map((item) => {
             const { to, label, icon: Icon } = item;
             return (
-            <Link
-              key={to}
-              to={to}
-              activeOptions={{ exact: "exact" in item ? item.exact : to === "/dashboard/events" && isEventTrash }}
-              activeProps={{ className: "org-nav-active text-sidebar-primary-foreground" }}
-              className="inline-flex shrink-0 items-center gap-3 rounded-r-md border-l-2 border-transparent px-3 py-2 text-sm font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
-            >
-              <Icon className="size-4" />
-              {label}
-            </Link>
+              <Link
+                key={to}
+                to={to}
+                activeOptions={{
+                  exact: "exact" in item ? item.exact : to === "/dashboard/events" && isEventTrash,
+                }}
+                activeProps={{ className: "org-nav-active text-sidebar-primary-foreground" }}
+                className="inline-flex shrink-0 items-center gap-3 rounded-r-md border-l-2 border-transparent px-3 py-2 text-sm font-medium text-sidebar-foreground transition-colors hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+              >
+                <Icon className="size-4" />
+                {label}
+              </Link>
             );
           })}
         </nav>
@@ -171,12 +203,22 @@ function ProfileMenu({ orgSlug }: { orgSlug: string }) {
   );
 }
 
-export function DashboardHeader({ eyebrow, title, children }: { eyebrow: string; title: string; children?: React.ReactNode }) {
+export function DashboardHeader({
+  eyebrow,
+  title,
+  children,
+}: {
+  eyebrow: string;
+  title: string;
+  children?: React.ReactNode;
+}) {
   return (
     <header className="org-header border-b border-border/60 bg-card/60 px-4 py-6 sm:px-8 sm:py-8">
       <div className="mx-auto flex max-w-6xl items-end justify-between gap-4">
         <div>
-          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">{eyebrow}</p>
+          <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">
+            {eyebrow}
+          </p>
           <h1 className="mt-2 text-2xl font-semibold sm:text-3xl">{title}</h1>
         </div>
         {children}
@@ -190,5 +232,9 @@ export function DashboardContent({ children }: { children: React.ReactNode }) {
 }
 
 function CenteredMessage({ text }: { text: string }) {
-  return <div className="flex min-h-screen items-center justify-center px-4 text-sm text-muted-foreground">{text}</div>;
+  return (
+    <div className="flex min-h-screen items-center justify-center px-4 text-sm text-muted-foreground">
+      {text}
+    </div>
+  );
 }

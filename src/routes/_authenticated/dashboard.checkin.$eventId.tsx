@@ -1,14 +1,6 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import {
-  ArrowLeft,
-  Camera,
-  CameraOff,
-  CheckCircle2,
-  Loader2,
-  Search,
-  XCircle,
-} from "lucide-react";
+import { ArrowLeft, Camera, CameraOff, CheckCircle2, Loader2, Search, XCircle } from "lucide-react";
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -17,9 +9,7 @@ import { supabase } from "@/integrations/supabase/client";
 import { useMyOrg } from "@/lib/org";
 import { DashboardContent, DashboardHeader } from "./dashboard";
 
-export const Route = createFileRoute(
-  "/_authenticated/dashboard/checkin/$eventId",
-)({
+export const Route = createFileRoute("/_authenticated/dashboard/checkin/$eventId")({
   head: () => ({ meta: [{ title: "Check-in — Dashboard" }] }),
   component: CheckinEventPage,
 });
@@ -67,9 +57,10 @@ function fireConfetti(canvas: HTMLCanvasElement) {
     spin: (Math.random() - 0.5) * 6,
     w: 8 + Math.random() * 6,
     h: 4 + Math.random() * 4,
-    color: (["#f59e0b", "#10b981", "#3b82f6", "#a855f7", "#ef4444", "#ec4899"][
-      Math.floor(Math.random() * 6)
-    ] ?? "#f59e0b"),
+    color:
+      ["#f59e0b", "#10b981", "#3b82f6", "#a855f7", "#ef4444", "#ec4899"][
+        Math.floor(Math.random() * 6)
+      ] ?? "#f59e0b",
     alpha: 1,
   }));
 
@@ -109,9 +100,7 @@ type QrScannerProps = {
 
 function QrScanner({ onDecode, onError, active }: QrScannerProps) {
   const containerId = "checkin-qr-region";
-  const scannerRef = useRef<InstanceType<
-    typeof import("html5-qrcode").Html5Qrcode
-  > | null>(null);
+  const scannerRef = useRef<InstanceType<typeof import("html5-qrcode").Html5Qrcode> | null>(null);
   const runningRef = useRef(false);
 
   useEffect(() => {
@@ -147,10 +136,7 @@ function QrScanner({ onDecode, onError, active }: QrScannerProps) {
       } catch (err) {
         if (cancelled) return;
         const msg = err instanceof Error ? err.message : String(err);
-        if (
-          msg.toLowerCase().includes("permission") ||
-          msg.toLowerCase().includes("denied")
-        ) {
+        if (msg.toLowerCase().includes("permission") || msg.toLowerCase().includes("denied")) {
           onError(
             "Camera permission denied. Please allow camera access in your browser settings, or use manual code entry below.",
           );
@@ -201,7 +187,7 @@ function CheckinEventPage() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("events")
-        .select("id, title, starts_at, ends_at, status, deleted_at")
+        .select("id, title, starts_at, ends_at, sale_cutoff_at, status, deleted_at")
         .eq("id", eventId)
         .eq("organization_id", org!.id)
         .is("deleted_at", null)
@@ -211,9 +197,7 @@ function CheckinEventPage() {
     },
   });
 
-  const eventEnded = event.data
-    ? new Date(event.data.ends_at) < new Date()
-    : false;
+  const eventEnded = event.data ? new Date(event.data.sale_cutoff_at) <= new Date() : false;
 
   /* ── Stop camera if event has ended ── */
   useEffect(() => {
@@ -257,9 +241,7 @@ function CheckinEventPage() {
 
         if (countErr) throw countErr;
 
-        const tier = Array.isArray(data.ticket_tiers)
-          ? data.ticket_tiers[0]
-          : data.ticket_tiers;
+        const tier = Array.isArray(data.ticket_tiers) ? data.ticket_tiers[0] : data.ticket_tiers;
 
         if (!tier) throw new Error("Ticket tier not found");
 
@@ -271,13 +253,10 @@ function CheckinEventPage() {
           });
           return;
         }
-        if (
-          data.payment_status === "pending"
-        ) {
+        if (data.payment_status === "pending") {
           setPanel({
             kind: "rejected",
-            reason:
-              "This ticket has not been paid for yet and cannot be checked in.",
+            reason: "This ticket has not been paid for yet and cannot be checked in.",
           });
           return;
         }
@@ -301,7 +280,7 @@ function CheckinEventPage() {
       } catch (err) {
         setPanel({
           kind: "rejected",
-          reason: (err instanceof Error ? err.message : String(err)),
+          reason: err instanceof Error ? err.message : String(err),
         });
       }
     },
@@ -333,10 +312,7 @@ function CheckinEventPage() {
         return;
       }
 
-      const prevData =
-        panel.kind === "ready" || panel.kind === "confirmed"
-          ? panel.data
-          : null;
+      const prevData = panel.kind === "ready" || panel.kind === "confirmed" ? panel.data : null;
       if (!prevData) return;
 
       const updated: LookupResult = {
@@ -386,9 +362,7 @@ function CheckinEventPage() {
   /* ── Confirm button handler ── */
   function handleConfirm() {
     const ticketCode =
-      panel.kind === "ready" || panel.kind === "confirmed"
-        ? panel.data.ticket_code
-        : null;
+      panel.kind === "ready" || panel.kind === "confirmed" ? panel.data.ticket_code : null;
     if (!ticketCode) return;
     confirmMutation.mutate(ticketCode);
   }
@@ -587,38 +561,39 @@ function CheckinEventPage() {
               </TicketCard>
             )}
 
-            {panel.kind === "confirmed" && (() => {
-              const { data, newCount } = panel;
-              const remaining = data.admits_per_ticket - newCount;
-              return (
-                <TicketCard data={data}>
-                  <div className="mt-3 flex items-center gap-2 rounded-lg border border-emerald-400/40 bg-emerald-50 p-3 text-sm font-semibold text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300">
-                    <CheckCircle2 className="size-4 shrink-0" />
-                    Checked in: {data.buyer_name} ({newCount}/{data.admits_per_ticket} admitted)
-                  </div>
-                  {remaining > 0 && (
-                    <>
-                      <p className="mt-2 text-xs text-muted-foreground">
-                        {remaining} admit{remaining !== 1 ? "s" : ""} remaining on this ticket.
-                      </p>
-                      <Button
-                        id="checkin-confirm-again-btn"
-                        className="mt-3 w-full"
-                        onClick={handleConfirm}
-                        disabled={confirmMutation.isPending}
-                      >
-                        {confirmMutation.isPending ? (
-                          <Loader2 className="size-4 animate-spin" />
-                        ) : (
-                          <CheckCircle2 className="size-4" />
-                        )}
-                        Admit next guest ({newCount + 1}/{data.admits_per_ticket})
-                      </Button>
-                    </>
-                  )}
-                </TicketCard>
-              );
-            })()}
+            {panel.kind === "confirmed" &&
+              (() => {
+                const { data, newCount } = panel;
+                const remaining = data.admits_per_ticket - newCount;
+                return (
+                  <TicketCard data={data}>
+                    <div className="mt-3 flex items-center gap-2 rounded-lg border border-emerald-400/40 bg-emerald-50 p-3 text-sm font-semibold text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300">
+                      <CheckCircle2 className="size-4 shrink-0" />
+                      Checked in: {data.buyer_name} ({newCount}/{data.admits_per_ticket} admitted)
+                    </div>
+                    {remaining > 0 && (
+                      <>
+                        <p className="mt-2 text-xs text-muted-foreground">
+                          {remaining} admit{remaining !== 1 ? "s" : ""} remaining on this ticket.
+                        </p>
+                        <Button
+                          id="checkin-confirm-again-btn"
+                          className="mt-3 w-full"
+                          onClick={handleConfirm}
+                          disabled={confirmMutation.isPending}
+                        >
+                          {confirmMutation.isPending ? (
+                            <Loader2 className="size-4 animate-spin" />
+                          ) : (
+                            <CheckCircle2 className="size-4" />
+                          )}
+                          Admit next guest ({newCount + 1}/{data.admits_per_ticket})
+                        </Button>
+                      </>
+                    )}
+                  </TicketCard>
+                );
+              })()}
           </div>
         )}
       </DashboardContent>
@@ -651,19 +626,11 @@ function ResultCard({
       ? "border-destructive/40 bg-destructive/5 text-destructive"
       : "border-emerald-400/40 bg-emerald-50 text-emerald-800 dark:bg-emerald-950/30 dark:text-emerald-300";
   return (
-    <div className={`flex items-start gap-3 rounded-xl border p-4 text-sm ${cls}`}>
-      {children}
-    </div>
+    <div className={`flex items-start gap-3 rounded-xl border p-4 text-sm ${cls}`}>{children}</div>
   );
 }
 
-function TicketCard({
-  data,
-  children,
-}: {
-  data: LookupResult;
-  children?: React.ReactNode;
-}) {
+function TicketCard({ data, children }: { data: LookupResult; children?: React.ReactNode }) {
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-card shadow-soft">
       <div className="border-b border-border bg-muted/40 px-5 py-3">
@@ -675,12 +642,8 @@ function TicketCard({
         </p>
       </div>
       <div className="px-5 py-4 space-y-1">
-        <p className="font-display text-lg font-semibold text-foreground">
-          {data.buyer_name}
-        </p>
-        {data.buyer_phone && (
-          <p className="text-sm text-muted-foreground">{data.buyer_phone}</p>
-        )}
+        <p className="font-display text-lg font-semibold text-foreground">{data.buyer_name}</p>
+        {data.buyer_phone && <p className="text-sm text-muted-foreground">{data.buyer_phone}</p>}
         <p className="text-sm text-muted-foreground">{data.tier_name}</p>
         {children}
       </div>

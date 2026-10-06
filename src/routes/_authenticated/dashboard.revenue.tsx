@@ -1,6 +1,18 @@
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery } from "@tanstack/react-query";
-import { ArrowRight, Check, ChevronDown, Copy, Download, DollarSign, Receipt, ShoppingCart, TrendingUp, X, Search } from "lucide-react";
+import {
+  ArrowRight,
+  Check,
+  ChevronDown,
+  Copy,
+  Download,
+  DollarSign,
+  Receipt,
+  ShoppingCart,
+  TrendingUp,
+  X,
+  Search,
+} from "lucide-react";
 import { useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -10,7 +22,9 @@ import { downloadCsv } from "@/lib/csv";
 import { useMyOrg } from "@/lib/org";
 import { DashboardContent, DashboardHeader } from "./dashboard";
 
-export const Route = createFileRoute("/_authenticated/dashboard/revenue")({ component: RevenuePage });
+export const Route = createFileRoute("/_authenticated/dashboard/revenue")({
+  component: RevenuePage,
+});
 
 type OrderRow = {
   id: string;
@@ -52,14 +66,13 @@ function RevenuePage() {
       const [ordersResult, eventsResult] = await Promise.all([
         supabase
           .from("orders")
-          .select("id, event_id, customer_email, total_amount, paystack_reference, status, created_at")
+          .select(
+            "id, event_id, customer_email, total_amount, paystack_reference, status, created_at",
+          )
           .eq("organization_id", org!.id)
           .in("status", ["paid", "pending"])
           .order("created_at", { ascending: false }),
-        supabase
-          .from("events")
-          .select("id, title, starts_at")
-          .eq("organization_id", org!.id),
+        supabase.from("events").select("id, title, starts_at").eq("organization_id", org!.id),
       ]);
       if (ordersResult.error) throw ordersResult.error;
       if (eventsResult.error) throw eventsResult.error;
@@ -70,7 +83,12 @@ function RevenuePage() {
 
       // Fetch first ticket per order to get buyer_name, ticket_code, quantity
       const orderIds = orders.map((o) => o.id);
-      let ticketRows: { order_id: string | null; buyer_name: string; ticket_code: string; quantity: number }[] = [];
+      const ticketRows: {
+        order_id: string | null;
+        buyer_name: string;
+        ticket_code: string;
+        quantity: number;
+      }[] = [];
       if (orderIds.length > 0) {
         for (let offset = 0; offset < orderIds.length; offset += 500) {
           const chunk = orderIds.slice(offset, offset + 500);
@@ -83,10 +101,17 @@ function RevenuePage() {
         }
       }
       // Map: order_id → first ticket (representative)
-      const ticketByOrder = new Map<string, { buyer_name: string; ticket_code: string; quantity: number }>();
+      const ticketByOrder = new Map<
+        string,
+        { buyer_name: string; ticket_code: string; quantity: number }
+      >();
       for (const t of ticketRows) {
         if (t.order_id && !ticketByOrder.has(t.order_id)) {
-          ticketByOrder.set(t.order_id, { buyer_name: t.buyer_name, ticket_code: t.ticket_code, quantity: t.quantity });
+          ticketByOrder.set(t.order_id, {
+            buyer_name: t.buyer_name,
+            ticket_code: t.ticket_code,
+            quantity: t.quantity,
+          });
         }
       }
 
@@ -156,7 +181,9 @@ function RevenuePage() {
           order.customer_email,
           order.ticket_code ?? "",
           order.paystack_reference ?? "",
-        ].join(" ").toLowerCase();
+        ]
+          .join(" ")
+          .toLowerCase();
         if (!haystack.includes(q)) return false;
       }
       return true;
@@ -180,7 +207,17 @@ function RevenuePage() {
   function exportCsv() {
     downloadCsv(
       "eventhub-transactions.csv",
-      ["Date", "Event", "Buyer", "Email", "Qty", "Amount (GHS)", "Status", "Ticket Code", "Paystack Ref"],
+      [
+        "Date",
+        "Event",
+        "Buyer",
+        "Email",
+        "Qty",
+        "Amount (GHS)",
+        "Status",
+        "Ticket Code",
+        "Paystack Ref",
+      ],
       filteredOrders.map((o) => [
         new Date(o.created_at).toLocaleString(),
         o.event_title,
@@ -200,7 +237,9 @@ function RevenuePage() {
   const kpiCards = [
     {
       label: "Total Gross Revenue",
-      value: kpi ? `GHS ${kpi.totalRevenue.toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "—",
+      value: kpi
+        ? `GHS ${kpi.totalRevenue.toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+        : "—",
       icon: DollarSign,
       note: "From paid orders only",
     },
@@ -218,7 +257,9 @@ function RevenuePage() {
     },
     {
       label: "Avg. Order Value",
-      value: kpi ? `GHS ${kpi.avgOrderValue.toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}` : "—",
+      value: kpi
+        ? `GHS ${kpi.avgOrderValue.toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+        : "—",
       icon: Receipt,
       note: "Revenue ÷ paid orders",
     },
@@ -228,7 +269,8 @@ function RevenuePage() {
     <>
       <DashboardHeader eyebrow="Revenue" title="Sales and Transactions">
         <Button variant="outline" onClick={exportCsv} disabled={filteredOrders.length === 0}>
-          <Download />Export CSV
+          <Download />
+          Export CSV
         </Button>
       </DashboardHeader>
       <DashboardContent>
@@ -237,7 +279,9 @@ function RevenuePage() {
           {kpiCards.map(({ label, value, icon: Icon, note }) => (
             <div key={label} className="rounded-xl border border-border bg-card p-4 shadow-soft">
               <div className="flex items-center justify-between gap-2">
-                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">{label}</p>
+                <p className="text-xs font-semibold uppercase tracking-wide text-muted-foreground">
+                  {label}
+                </p>
                 <Icon className="size-4 shrink-0 text-primary" />
               </div>
               <p className="mt-2 font-display text-2xl font-semibold leading-tight">
@@ -265,18 +309,30 @@ function RevenuePage() {
                   className="group flex flex-col rounded-xl border border-border bg-card p-4 shadow-soft transition duration-200 hover:-translate-y-0.5 hover:border-primary/40 hover:shadow-md focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                 >
                   <div className="flex items-start justify-between gap-2">
-                    <h3 className="font-display font-semibold leading-snug text-foreground">{event.title}</h3>
+                    <h3 className="font-display font-semibold leading-snug text-foreground">
+                      {event.title}
+                    </h3>
                     <span className="shrink-0 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-bold text-primary">
-                      GHS {event.revenue.toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}
+                      GHS{" "}
+                      {event.revenue.toLocaleString("en-GH", {
+                        minimumFractionDigits: 2,
+                        maximumFractionDigits: 2,
+                      })}
                     </span>
                   </div>
                   {event.starts_at && (
                     <p className="mt-1 text-xs text-muted-foreground">
-                      {new Date(event.starts_at).toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" })}
+                      {new Date(event.starts_at).toLocaleDateString(undefined, {
+                        weekday: "short",
+                        month: "short",
+                        day: "numeric",
+                        year: "numeric",
+                      })}
                     </p>
                   )}
                   <p className="mt-2 text-xs text-muted-foreground">
-                    {event.tickets_sold} ticket{event.tickets_sold !== 1 ? "s" : ""} sold · {event.order_count} order{event.order_count !== 1 ? "s" : ""}
+                    {event.tickets_sold} ticket{event.tickets_sold !== 1 ? "s" : ""} sold ·{" "}
+                    {event.order_count} order{event.order_count !== 1 ? "s" : ""}
                   </p>
                   <p className="mt-3 flex items-center gap-1 text-xs font-semibold text-primary transition-gap group-hover:gap-2">
                     View orders <ArrowRight className="size-3" />
@@ -323,7 +379,9 @@ function RevenuePage() {
               >
                 <option value="">All Events</option>
                 {eventOptions.map(([id, title]) => (
-                  <option key={id} value={id}>{title}</option>
+                  <option key={id} value={id}>
+                    {title}
+                  </option>
                 ))}
               </select>
               <ChevronDown className="pointer-events-none absolute right-3 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
@@ -370,22 +428,32 @@ function RevenuePage() {
                     </td>
                     <td className="px-4 py-3">
                       {order.status === "paid" ? (
-                        <span className="inline-flex rounded-full bg-success/10 px-2 py-1 text-[10px] font-semibold text-success">Paid</span>
+                        <span className="inline-flex rounded-full bg-success/10 px-2 py-1 text-[10px] font-semibold text-success">
+                          Paid
+                        </span>
                       ) : (
-                        <span className="inline-flex rounded-full bg-amber-500/10 px-2 py-1 text-[10px] font-semibold text-amber-600 dark:text-amber-400">Pending</span>
+                        <span className="inline-flex rounded-full bg-amber-500/10 px-2 py-1 text-[10px] font-semibold text-amber-600 dark:text-amber-400">
+                          Pending
+                        </span>
                       )}
                     </td>
                     <td className="px-4 py-3">
                       {order.ticket_code ? (
                         <div className="flex items-center gap-1">
-                          <code className="rounded bg-secondary px-1.5 py-0.5 text-[11px]">{order.ticket_code}</code>
+                          <code className="rounded bg-secondary px-1.5 py-0.5 text-[11px]">
+                            {order.ticket_code}
+                          </code>
                           <button
                             type="button"
                             onClick={() => void copyCode(order.id, order.ticket_code!)}
                             aria-label={`Copy ticket code ${order.ticket_code}`}
                             className="rounded p-1 text-muted-foreground hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
                           >
-                            {copiedId === order.id ? <Check className="size-3" /> : <Copy className="size-3" />}
+                            {copiedId === order.id ? (
+                              <Check className="size-3" />
+                            ) : (
+                              <Copy className="size-3" />
+                            )}
                           </button>
                         </div>
                       ) : (
@@ -393,14 +461,23 @@ function RevenuePage() {
                       )}
                     </td>
                     <td className="px-4 py-3 text-right text-xs text-muted-foreground whitespace-nowrap">
-                      {new Date(order.created_at).toLocaleDateString(undefined, { month: "short", day: "numeric", year: "numeric" })}
+                      {new Date(order.created_at).toLocaleDateString(undefined, {
+                        month: "short",
+                        day: "numeric",
+                        year: "numeric",
+                      })}
                     </td>
                   </tr>
                 ))}
                 {!revenue.isLoading && filteredOrders.length === 0 && (
                   <tr>
-                    <td colSpan={7} className="px-4 py-12 text-center text-sm text-muted-foreground">
-                      {hasActiveFilter ? "No transactions match these filters." : "No transactions to show."}
+                    <td
+                      colSpan={7}
+                      className="px-4 py-12 text-center text-sm text-muted-foreground"
+                    >
+                      {hasActiveFilter
+                        ? "No transactions match these filters."
+                        : "No transactions to show."}
                     </td>
                   </tr>
                 )}

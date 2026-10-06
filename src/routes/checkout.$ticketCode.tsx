@@ -37,15 +37,25 @@ function CheckoutPage() {
     <div className="mx-auto max-w-2xl px-4 py-12 sm:px-8">
       <div className="surface-card p-8 text-center">
         <p className="text-xs font-semibold uppercase tracking-[0.18em] text-primary">Checkout</p>
-        <h1 className="mt-3 font-display text-3xl font-semibold text-primary">{error ? "Checkout could not start" : "Preparing secure checkout"}</h1>
-        <p className="mt-4 text-sm text-muted-foreground">{error ?? "Connecting you to Paystack. Please do not close this page."}</p>
+        <h1 className="mt-3 font-display text-3xl font-semibold text-primary">
+          {error ? "Checkout could not start" : "Preparing secure checkout"}
+        </h1>
+        <p className="mt-4 text-sm text-muted-foreground">
+          {error ?? "Connecting you to Paystack. Please do not close this page."}
+        </p>
         <div className="mt-6 rounded-lg border border-border bg-secondary/30 p-4 text-left text-sm">
           <p className="font-medium text-primary">Ticket reference</p>
           <p className="mt-1 font-mono text-base">{ticketCode}</p>
         </div>
         <div className="mt-6 flex flex-wrap justify-center gap-3">
-          {error && <Button onClick={() => setAttempt((value) => value + 1)} disabled={initializing}>Try checkout again</Button>}
-          <Button variant="outline" asChild><Link to="/">Return to EventHub</Link></Button>
+          {error && (
+            <Button onClick={() => setAttempt((value) => value + 1)} disabled={initializing}>
+              Try checkout again
+            </Button>
+          )}
+          <Button variant="outline" asChild>
+            <Link to="/">Return to EventHub</Link>
+          </Button>
         </div>
       </div>
     </div>

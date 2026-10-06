@@ -8,10 +8,13 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
 import { usePublicOrg } from "@/lib/org";
+import { isEventPast } from "@/lib/event-schedule";
 import type { TicketPdfData } from "@/lib/ticket-pdf";
 import { ShareButton, usePublicMetadata, WhatsAppButton } from "./o.$slug";
 
-export const Route = createFileRoute("/o/$slug/events/$eventSlug")({ component: PublicEventDetail });
+export const Route = createFileRoute("/o/$slug/events/$eventSlug")({
+  component: PublicEventDetail,
+});
 
 type PublicTier = {
   id: string;
@@ -35,7 +38,9 @@ function PublicEventDetail() {
     queryFn: async () => {
       const { data, error } = await supabase
         .from("events")
-        .select("id, title, slug, description, image_url, image_crop_url, venue, starts_at, ends_at")
+        .select(
+          "id, title, slug, description, image_url, image_crop_url, venue, starts_at, ends_at, sale_cutoff_at",
+        )
         .eq("organization_id", organization.data!.id)
         .eq("slug", eventSlug)
         .eq("status", "published")
@@ -90,7 +95,10 @@ function PublicEventDetail() {
     }
   }, [selectedTierId, tiers.data]);
 
-  usePublicMetadata(event.data?.title ?? "Event", event.data?.image_crop_url || event.data?.image_url || null);
+  usePublicMetadata(
+    event.data?.title ?? "Event",
+    event.data?.image_crop_url || event.data?.image_url || null,
+  );
   const free = tiers.data?.length === 1 && Number(tiers.data[0]?.price) === 0;
   const selectedTier = useMemo(
     () => tiers.data?.find((tier) => tier.id === selectedTierId) ?? tiers.data?.[0] ?? null,
@@ -144,7 +152,8 @@ function PublicEventDetail() {
       const { data, error: rpcError } = await supabase.rpc("register_for_event", payload);
       if (rpcError) throw rpcError;
       const ticket = Array.isArray(data) ? data[0] : data;
-      if (!ticket?.ticket_code) throw new Error("Registration succeeded but no ticket code was returned.");
+      if (!ticket?.ticket_code)
+        throw new Error("Registration succeeded but no ticket code was returned.");
       const confirmationTicket: TicketPdfData = {
         eventTitle: event.data.title,
         venue: event.data.venue,
@@ -159,7 +168,8 @@ function PublicEventDetail() {
         ticketCode: ticket.ticket_code,
       };
       sessionStorage.setItem("eventhub_last_ticket", JSON.stringify(confirmationTicket));
-      const destination = free || Number(selectedTier.price) === 0 ? "/tickets/$ticketCode" : "/checkout/$ticketCode";
+      const destination =
+        free || Number(selectedTier.price) === 0 ? "/tickets/$ticketCode" : "/checkout/$ticketCode";
       await navigate({
         to: destination,
         params: { ticketCode: ticket.ticket_code },
@@ -172,18 +182,32 @@ function PublicEventDetail() {
   }
 
   if (event.isLoading || !organization.data) return null;
-  if (!event.data) return <div className="mx-auto max-w-3xl px-4 py-16 text-center"><h1 className="font-display text-3xl font-semibold text-primary">Event not found</h1><p className="mt-2 text-muted-foreground">This event may have ended or is no longer available.</p></div>;
-  const eventHasEnded = new Date(event.data.ends_at).getTime() < Date.now();
+  if (!event.data)
+    return (
+      <div className="mx-auto max-w-3xl px-4 py-16 text-center">
+        <h1 className="font-display text-3xl font-semibold text-primary">Event not found</h1>
+        <p className="mt-2 text-muted-foreground">
+          This event may have ended or is no longer available.
+        </p>
+      </div>
+    );
+  const eventHasEnded = isEventPast(event.data.sale_cutoff_at);
 
   return (
     <article className="mx-auto max-w-4xl px-5 py-8 sm:py-12">
-      <img src={event.data.image_crop_url || event.data.image_url || ""} alt="" className="org-event-detail-image max-h-[28rem] w-full rounded-xl object-cover" />
+      <img
+        src={event.data.image_crop_url || event.data.image_url || ""}
+        alt=""
+        className="org-event-detail-image max-h-[28rem] w-full rounded-xl object-cover"
+      />
       <div className="mt-7">
         <div className="flex flex-wrap gap-2">
           <ShareButton />
           <WhatsAppButton />
         </div>
-        <h1 className="mt-5 font-display text-4xl font-semibold text-primary">{event.data.title}</h1>
+        <h1 className="mt-5 font-display text-4xl font-semibold text-primary">
+          {event.data.title}
+        </h1>
         <div className="mt-4 grid gap-2 text-sm text-muted-foreground sm:grid-cols-2">
           <span>
             <CalendarDays className="mr-2 inline size-4 text-accent" />
@@ -199,7 +223,12 @@ function PublicEventDetail() {
         {eventHasEnded ? (
           <section className="mt-8" aria-labelledby="event-photos-heading">
             <div className="mb-4 flex items-center justify-between gap-3">
-              <h2 id="event-photos-heading" className="font-display text-xl font-semibold text-primary">Event photos</h2>
+              <h2
+                id="event-photos-heading"
+                className="font-display text-xl font-semibold text-primary"
+              >
+                Event photos
+              </h2>
               <span className="text-sm text-muted-foreground">{photos.data?.length ?? 0}</span>
             </div>
             {photos.isLoading ? (
@@ -207,121 +236,219 @@ function PublicEventDetail() {
             ) : photos.data?.length ? (
               <div className="grid grid-cols-2 gap-3 sm:grid-cols-3 lg:grid-cols-4">
                 {photos.data.map((photo) => (
-                  <figure key={photo.id} className="overflow-hidden rounded-xl border border-border/60 bg-card">
-                    <img src={photo.image_url} alt={photo.caption || "Event photo"} loading="lazy" decoding="async" className="aspect-square w-full object-cover" />
-                    {photo.caption && <figcaption className="p-3 text-xs text-muted-foreground">{photo.caption}</figcaption>}
+                  <figure
+                    key={photo.id}
+                    className="overflow-hidden rounded-xl border border-border/60 bg-card"
+                  >
+                    <img
+                      src={photo.image_url}
+                      alt={photo.caption || "Event photo"}
+                      loading="lazy"
+                      decoding="async"
+                      className="aspect-square w-full object-cover"
+                    />
+                    {photo.caption && (
+                      <figcaption className="p-3 text-xs text-muted-foreground">
+                        {photo.caption}
+                      </figcaption>
+                    )}
                   </figure>
                 ))}
               </div>
             ) : (
-              <p className="text-sm text-muted-foreground">No photos have been shared for this event yet.</p>
+              <p className="text-sm text-muted-foreground">
+                No photos have been shared for this event yet.
+              </p>
             )}
           </section>
         ) : (
-        <section className="mt-8 rounded-xl border border-border/60 bg-secondary/40 p-5">
-          <h2 className="font-display text-xl font-semibold text-primary">Tickets</h2>
+          <section className="mt-8 rounded-xl border border-border/60 bg-secondary/40 p-5">
+            <h2 className="font-display text-xl font-semibold text-primary">Tickets</h2>
 
-          {free ? (
-            <div className="mt-4 space-y-4">
-              <p className="text-2xl font-semibold text-accent">Free</p>
-              <form className="space-y-4" onSubmit={onRegister}>
-                <div className="grid gap-4 md:grid-cols-2">
-                  <div className="space-y-2">
-                    <Label htmlFor="buyer-name">Full name</Label>
-                    <Input id="buyer-name" value={buyerName} onChange={(e) => setBuyerName(e.target.value)} placeholder="Ada Mensah" />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="buyer-email">Email</Label>
-                    <Input id="buyer-email" type="email" value={buyerEmail} onChange={(e) => setBuyerEmail(e.target.value)} placeholder="you@example.com" />
-                  </div>
-                  <div className="space-y-2 md:col-span-2">
-                    <Label htmlFor="buyer-phone">Phone (optional)</Label>
-                    <Input id="buyer-phone" value={buyerPhone} onChange={(e) => setBuyerPhone(e.target.value)} placeholder="+233 20 000 0000" />
-                  </div>
-                  <div className="space-y-2">
-                    <Label htmlFor="ticket-quantity">Quantity</Label>
-                    <Input id="ticket-quantity" type="number" min={1} value={quantity} onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))} />
-                  </div>
-                </div>
-                {error && <p className="text-sm text-destructive">{error}</p>}
-                <Button type="submit" disabled={submitting} className="w-full md:w-auto">
-                  {submitting ? "Registering..." : "Get free tickets"}
-                </Button>
-              </form>
-            </div>
-          ) : (
-            <div className="mt-4 space-y-5">
-              {tiers.data?.length ? (
-                <div className="space-y-3">
-                  {tiers.data.map((tier) => {
-                    const remainingCount = getRemaining(tier);
-                    const soldOut = remainingCount === 0;
-                    return (
-                      <button
-                        key={tier.id}
-                        type="button"
-                        onClick={() => !soldOut && setSelectedTierId(tier.id)}
-                        className={`flex w-full items-center justify-between gap-3 rounded-lg border p-4 text-left transition ${
-                          selectedTierId === tier.id ? "border-primary bg-background" : "border-border bg-background/80"
-                        } ${soldOut ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}
-                        disabled={soldOut}
-                      >
-                        <div>
-                          <div className="font-medium">{tier.name}</div>
-                          <div className="text-xs text-muted-foreground">
-                            {soldOut ? "Sold out" : remainingCount !== null ? `${remainingCount} left` : "Limited availability"}
-                            {tier.admits_per_ticket > 1 ? ` · ${tier.admits_per_ticket} admits per ticket` : ""}
-                          </div>
-                        </div>
-                        <div className="text-right">
-                          <div className="font-semibold text-primary">GHS {Number(tier.price).toFixed(2)}</div>
-                          <div className="text-xs text-muted-foreground">{tier.admits_per_ticket > 1 ? "Bundle" : "Per ticket"}</div>
-                        </div>
-                      </button>
-                    );
-                  })}
-                </div>
-              ) : (
-                <p className="text-sm text-muted-foreground">Ticket tiers will appear here soon.</p>
-              )}
-
-              {selectedTier && (
-                <form className="space-y-4 rounded-lg bg-background p-4" onSubmit={onRegister}>
+            {free ? (
+              <div className="mt-4 space-y-4">
+                <p className="text-2xl font-semibold text-accent">Free</p>
+                <form className="space-y-4" onSubmit={onRegister}>
                   <div className="grid gap-4 md:grid-cols-2">
                     <div className="space-y-2">
-                      <Label htmlFor="paid-name">Full name</Label>
-                      <Input id="paid-name" value={buyerName} onChange={(e) => setBuyerName(e.target.value)} placeholder="Ada Mensah" />
+                      <Label htmlFor="buyer-name">Full name</Label>
+                      <Input
+                        id="buyer-name"
+                        value={buyerName}
+                        onChange={(e) => setBuyerName(e.target.value)}
+                        placeholder="Ada Mensah"
+                      />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="paid-email">Email</Label>
-                      <Input id="paid-email" type="email" value={buyerEmail} onChange={(e) => setBuyerEmail(e.target.value)} placeholder="you@example.com" />
+                      <Label htmlFor="buyer-email">Email</Label>
+                      <Input
+                        id="buyer-email"
+                        type="email"
+                        value={buyerEmail}
+                        onChange={(e) => setBuyerEmail(e.target.value)}
+                        placeholder="you@example.com"
+                      />
                     </div>
                     <div className="space-y-2 md:col-span-2">
-                      <Label htmlFor="paid-phone">Phone (optional)</Label>
-                      <Input id="paid-phone" value={buyerPhone} onChange={(e) => setBuyerPhone(e.target.value)} placeholder="+233 20 000 0000" />
+                      <Label htmlFor="buyer-phone">Phone (optional)</Label>
+                      <Input
+                        id="buyer-phone"
+                        value={buyerPhone}
+                        onChange={(e) => setBuyerPhone(e.target.value)}
+                        placeholder="+233 20 000 0000"
+                      />
                     </div>
                     <div className="space-y-2">
-                      <Label htmlFor="paid-quantity">Quantity</Label>
-                      <Input id="paid-quantity" type="number" min={1} value={quantity} onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))} />
+                      <Label htmlFor="ticket-quantity">Quantity</Label>
+                      <Input
+                        id="ticket-quantity"
+                        type="number"
+                        min={1}
+                        value={quantity}
+                        onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))}
+                      />
                     </div>
                   </div>
-
-                  <div className="rounded-md border border-border bg-secondary/30 p-3 text-sm">
-                    <div className="flex items-center justify-between gap-3"><span>Subtotal</span><span>GHS {subtotal.toFixed(2)}</span></div>
-                    <div className="mt-2 flex items-center justify-between gap-3"><span>Platform fee (7%)</span><span>GHS {fee.toFixed(2)}</span></div>
-                    <div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3 text-base font-semibold"><span>Total</span><span>GHS {total.toFixed(2)}</span></div>
-                  </div>
-
+                  {remaining !== null && (
+                    <p className="text-sm text-muted-foreground">
+                      {remaining === 0
+                        ? "Sold out"
+                        : `${remaining} ticket${remaining === 1 ? "" : "s"} remaining`}
+                    </p>
+                  )}
                   {error && <p className="text-sm text-destructive">{error}</p>}
-                  <Button type="submit" disabled={submitting || getRemaining(selectedTier) === 0} className="w-full md:w-auto">
-                    {submitting ? "Preparing checkout..." : "Continue to checkout"}
+                  <Button
+                    type="submit"
+                    disabled={
+                      submitting || remaining === 0 || (remaining !== null && quantity > remaining)
+                    }
+                    className="w-full md:w-auto"
+                  >
+                    {submitting ? "Registering..." : "Get free tickets"}
                   </Button>
                 </form>
-              )}
+              </div>
+            ) : (
+              <div className="mt-4 space-y-5">
+                {tiers.data?.length ? (
+                  <div className="space-y-3">
+                    {tiers.data.map((tier) => {
+                      const remainingCount = getRemaining(tier);
+                      const soldOut = remainingCount === 0;
+                      return (
+                        <button
+                          key={tier.id}
+                          type="button"
+                          onClick={() => !soldOut && setSelectedTierId(tier.id)}
+                          className={`flex w-full items-center justify-between gap-3 rounded-lg border p-4 text-left transition ${
+                            selectedTierId === tier.id
+                              ? "border-primary bg-background"
+                              : "border-border bg-background/80"
+                          } ${soldOut ? "cursor-not-allowed opacity-60" : "cursor-pointer"}`}
+                          disabled={soldOut}
+                        >
+                          <div>
+                            <div className="font-medium">{tier.name}</div>
+                            <div className="text-xs text-muted-foreground">
+                              {soldOut
+                                ? "Sold out"
+                                : remainingCount !== null
+                                  ? `${remainingCount} left`
+                                  : "Limited availability"}
+                              {tier.admits_per_ticket > 1
+                                ? ` · ${tier.admits_per_ticket} admits per ticket`
+                                : ""}
+                            </div>
+                          </div>
+                          <div className="text-right">
+                            <div className="font-semibold text-primary">
+                              GHS {Number(tier.price).toFixed(2)}
+                            </div>
+                            <div className="text-xs text-muted-foreground">
+                              {tier.admits_per_ticket > 1 ? "Bundle" : "Per ticket"}
+                            </div>
+                          </div>
+                        </button>
+                      );
+                    })}
+                  </div>
+                ) : (
+                  <p className="text-sm text-muted-foreground">
+                    Ticket tiers will appear here soon.
+                  </p>
+                )}
 
-            </div>
-          )}
-        </section>
+                {selectedTier && (
+                  <form className="space-y-4 rounded-lg bg-background p-4" onSubmit={onRegister}>
+                    <div className="grid gap-4 md:grid-cols-2">
+                      <div className="space-y-2">
+                        <Label htmlFor="paid-name">Full name</Label>
+                        <Input
+                          id="paid-name"
+                          value={buyerName}
+                          onChange={(e) => setBuyerName(e.target.value)}
+                          placeholder="Ada Mensah"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="paid-email">Email</Label>
+                        <Input
+                          id="paid-email"
+                          type="email"
+                          value={buyerEmail}
+                          onChange={(e) => setBuyerEmail(e.target.value)}
+                          placeholder="you@example.com"
+                        />
+                      </div>
+                      <div className="space-y-2 md:col-span-2">
+                        <Label htmlFor="paid-phone">Phone (optional)</Label>
+                        <Input
+                          id="paid-phone"
+                          value={buyerPhone}
+                          onChange={(e) => setBuyerPhone(e.target.value)}
+                          placeholder="+233 20 000 0000"
+                        />
+                      </div>
+                      <div className="space-y-2">
+                        <Label htmlFor="paid-quantity">Quantity</Label>
+                        <Input
+                          id="paid-quantity"
+                          type="number"
+                          min={1}
+                          value={quantity}
+                          onChange={(e) => setQuantity(Math.max(1, Number(e.target.value) || 1))}
+                        />
+                      </div>
+                    </div>
+
+                    <div className="rounded-md border border-border bg-secondary/30 p-3 text-sm">
+                      <div className="flex items-center justify-between gap-3">
+                        <span>Subtotal</span>
+                        <span>GHS {subtotal.toFixed(2)}</span>
+                      </div>
+                      <div className="mt-2 flex items-center justify-between gap-3">
+                        <span>Platform fee (7%)</span>
+                        <span>GHS {fee.toFixed(2)}</span>
+                      </div>
+                      <div className="mt-3 flex items-center justify-between gap-3 border-t border-border pt-3 text-base font-semibold">
+                        <span>Total</span>
+                        <span>GHS {total.toFixed(2)}</span>
+                      </div>
+                    </div>
+
+                    {error && <p className="text-sm text-destructive">{error}</p>}
+                    <Button
+                      type="submit"
+                      disabled={submitting || getRemaining(selectedTier) === 0}
+                      className="w-full md:w-auto"
+                    >
+                      {submitting ? "Preparing checkout..." : "Continue to checkout"}
+                    </Button>
+                  </form>
+                )}
+              </div>
+            )}
+          </section>
         )}
       </div>
     </article>

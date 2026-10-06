@@ -3,17 +3,44 @@ import type { BrandPalette } from "./org";
 type Hsl = { h: number; s: number; l: number };
 
 const namedColors: Record<string, string> = {
-  black: "#000000", white: "#ffffff", red: "#ff0000", green: "#008000", blue: "#0000ff",
-  yellow: "#ffff00", orange: "#ffa500", purple: "#800080", pink: "#ffc0cb", brown: "#a52a2a",
-  navy: "#000080", teal: "#008080", cyan: "#00ffff", magenta: "#ff00ff", lime: "#00ff00",
-  olive: "#808000", maroon: "#800000", grey: "#808080", gray: "#808080", coral: "#ff7f50", gold: "#ffd700", indigo: "#4b0082",
-  violet: "#ee82ee", turquoise: "#40e0d0", beige: "#f5f5dc", crimson: "#dc143c", tomato: "#ff6347",
+  black: "#000000",
+  white: "#ffffff",
+  red: "#ff0000",
+  green: "#008000",
+  blue: "#0000ff",
+  yellow: "#ffff00",
+  orange: "#ffa500",
+  purple: "#800080",
+  pink: "#ffc0cb",
+  brown: "#a52a2a",
+  navy: "#000080",
+  teal: "#008080",
+  cyan: "#00ffff",
+  magenta: "#ff00ff",
+  lime: "#00ff00",
+  olive: "#808000",
+  maroon: "#800000",
+  grey: "#808080",
+  gray: "#808080",
+  coral: "#ff7f50",
+  gold: "#ffd700",
+  indigo: "#4b0082",
+  violet: "#ee82ee",
+  turquoise: "#40e0d0",
+  beige: "#f5f5dc",
+  crimson: "#dc143c",
+  tomato: "#ff6347",
 };
 
 export function resolveColorInput(value: string): string | null {
   const normalized = value.trim().toLowerCase();
   if (/^#[0-9a-f]{6}$/i.test(normalized)) return normalized;
-  if (/^#[0-9a-f]{3}$/i.test(normalized)) return `#${normalized.slice(1).split("").map((channel) => channel + channel).join("")}`;
+  if (/^#[0-9a-f]{3}$/i.test(normalized))
+    return `#${normalized
+      .slice(1)
+      .split("")
+      .map((channel) => channel + channel)
+      .join("")}`;
   if (namedColors[normalized]) return namedColors[normalized];
 
   if (typeof document !== "undefined") {
@@ -25,7 +52,10 @@ export function resolveColorInput(value: string): string | null {
       probe.remove();
       const channels = computed.match(/\d+(?:\.\d+)?/g)?.map(Number);
       if (channels && channels.length >= 3) {
-        return `#${channels.slice(0, 3).map((channel) => Math.round(channel).toString(16).padStart(2, "0")).join("")}`;
+        return `#${channels
+          .slice(0, 3)
+          .map((channel) => Math.round(channel).toString(16).padStart(2, "0"))
+          .join("")}`;
       }
     }
   }
@@ -38,7 +68,10 @@ function clamp(value: number, min = 0, max = 1) {
 
 function hexToHsl(hex: string): Hsl {
   const value = hex.replace("#", "");
-  const channels = value.length === 3 ? value.split("").map((channel) => channel + channel) : [value.slice(0, 2), value.slice(2, 4), value.slice(4, 6)];
+  const channels =
+    value.length === 3
+      ? value.split("").map((channel) => channel + channel)
+      : [value.slice(0, 2), value.slice(2, 4), value.slice(4, 6)];
   const red = Number.parseInt(channels[0] || "00", 16) / 255;
   const green = Number.parseInt(channels[1] || "00", 16) / 255;
   const blue = Number.parseInt(channels[2] || "00", 16) / 255;
@@ -60,11 +93,28 @@ function hslToHex({ h, s, l }: Hsl) {
   const saturation = clamp(s);
   const lightness = clamp(l);
   const chroma = (1 - Math.abs(2 * lightness - 1)) * saturation;
-  const section = ((h % 360) + 360) % 360 / 60;
+  const section = (((h % 360) + 360) % 360) / 60;
   const x = chroma * (1 - Math.abs((section % 2) - 1));
-  const [red, green, blue] = section < 1 ? [chroma, x, 0] : section < 2 ? [x, chroma, 0] : section < 3 ? [0, chroma, x] : section < 4 ? [0, x, chroma] : section < 5 ? [x, 0, chroma] : [chroma, 0, x];
-  const match = lightness - (chroma / 2);
-  return `#${[red, green, blue].map((channel) => Math.round((channel + match) * 255).toString(16).padStart(2, "0")).join("")}`;
+  const [red, green, blue] =
+    section < 1
+      ? [chroma, x, 0]
+      : section < 2
+        ? [x, chroma, 0]
+        : section < 3
+          ? [0, chroma, x]
+          : section < 4
+            ? [0, x, chroma]
+            : section < 5
+              ? [x, 0, chroma]
+              : [chroma, 0, x];
+  const match = lightness - chroma / 2;
+  return `#${[red, green, blue]
+    .map((channel) =>
+      Math.round((channel + match) * 255)
+        .toString(16)
+        .padStart(2, "0"),
+    )
+    .join("")}`;
 }
 
 function rotate(color: Hsl, degrees: number, lightness = color.l, saturation = color.s) {
@@ -73,8 +123,12 @@ function rotate(color: Hsl, degrees: number, lightness = color.l, saturation = c
 
 function relativeLuminance(hex: string) {
   const value = hex.replace("#", "");
-  const channels = [value.slice(0, 2), value.slice(2, 4), value.slice(4, 6)].map((channel) => Number.parseInt(channel, 16) / 255);
-  const linear = channels.map((channel) => (channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4));
+  const channels = [value.slice(0, 2), value.slice(2, 4), value.slice(4, 6)].map(
+    (channel) => Number.parseInt(channel, 16) / 255,
+  );
+  const linear = channels.map((channel) =>
+    channel <= 0.03928 ? channel / 12.92 : ((channel + 0.055) / 1.055) ** 2.4,
+  );
   return 0.2126 * (linear[0] ?? 0) + 0.7152 * (linear[1] ?? 0) + 0.0722 * (linear[2] ?? 0);
 }
 
@@ -85,7 +139,9 @@ function contrastRatio(first: string, second: string) {
 }
 
 function readableText(background: string) {
-  return contrastRatio(background, "#FFFFFF") >= contrastRatio(background, "#18352D") ? "#FFFFFF" : "#18352D";
+  return contrastRatio(background, "#FFFFFF") >= contrastRatio(background, "#18352D")
+    ? "#FFFFFF"
+    : "#18352D";
 }
 
 export type PaletteCandidate = {
@@ -102,18 +158,82 @@ export function generatePalettes(baseColor: string, generation = 0): PaletteCand
     const lightness = clamp(rawBase.l, 0.06, 0.94);
     const neutral = (value: number) => hslToHex({ h: 0, s: 0, l: value });
     const neutralSets = [
-      [neutral(Math.max(0.08, lightness * 0.35)), neutral(Math.max(0.16, lightness * 0.55)), neutral(Math.max(0.28, lightness * 0.75)), neutral(Math.min(0.92, lightness + 0.18)), neutral(Math.min(0.98, lightness + 0.3))],
-      [neutral(Math.max(0.12, lightness * 0.5)), neutral(Math.max(0.22, lightness * 0.7)), neutral(Math.min(0.9, lightness + 0.08)), neutral(Math.min(0.96, lightness + 0.2)), neutral(Math.min(1, lightness + 0.35))],
-      [neutral(Math.max(0.06, lightness * 0.25)), neutral(Math.max(0.18, lightness * 0.48)), neutral(Math.max(0.34, lightness * 0.68)), neutral(Math.min(0.88, lightness + 0.12)), neutral(Math.min(0.97, lightness + 0.25))],
-      [neutral(Math.max(0.1, lightness * 0.42)), neutral(Math.max(0.26, lightness * 0.62)), neutral(Math.min(0.86, lightness + 0.04)), neutral(Math.min(0.95, lightness + 0.16)), neutral(Math.min(0.99, lightness + 0.28))],
+      [
+        neutral(Math.max(0.08, lightness * 0.35)),
+        neutral(Math.max(0.16, lightness * 0.55)),
+        neutral(Math.max(0.28, lightness * 0.75)),
+        neutral(Math.min(0.92, lightness + 0.18)),
+        neutral(Math.min(0.98, lightness + 0.3)),
+      ],
+      [
+        neutral(Math.max(0.12, lightness * 0.5)),
+        neutral(Math.max(0.22, lightness * 0.7)),
+        neutral(Math.min(0.9, lightness + 0.08)),
+        neutral(Math.min(0.96, lightness + 0.2)),
+        neutral(Math.min(1, lightness + 0.35)),
+      ],
+      [
+        neutral(Math.max(0.06, lightness * 0.25)),
+        neutral(Math.max(0.18, lightness * 0.48)),
+        neutral(Math.max(0.34, lightness * 0.68)),
+        neutral(Math.min(0.88, lightness + 0.12)),
+        neutral(Math.min(0.97, lightness + 0.25)),
+      ],
+      [
+        neutral(Math.max(0.1, lightness * 0.42)),
+        neutral(Math.max(0.26, lightness * 0.62)),
+        neutral(Math.min(0.86, lightness + 0.04)),
+        neutral(Math.min(0.95, lightness + 0.16)),
+        neutral(Math.min(0.99, lightness + 0.28)),
+      ],
     ];
     const colors = neutralSets[generation % neutralSets.length] ?? neutralSets[0]!;
     const primary = colors[0]!;
     return [
-      { name: "Monochrome", description: "A clean, balanced neutral theme.", palette: { primary, secondary: colors[4]!, accent: colors[2]!, text: readableText(primary) }, colors },
-      { name: "Soft neutral", description: "A lighter, quieter neutral theme.", palette: { primary: colors[1]!, secondary: colors[4]!, accent: colors[2]!, text: readableText(colors[1]!) }, colors },
-      { name: "High contrast", description: "Strong light and dark tones for clarity.", palette: { primary: colors[0]!, secondary: colors[3]!, accent: colors[1]!, text: readableText(colors[0]!) }, colors },
-      { name: "Minimal", description: "A restrained palette for a modern feel.", palette: { primary: colors[2]!, secondary: colors[4]!, accent: colors[0]!, text: readableText(colors[2]!) }, colors },
+      {
+        name: "Monochrome",
+        description: "A clean, balanced neutral theme.",
+        palette: {
+          primary,
+          secondary: colors[4]!,
+          accent: colors[2]!,
+          text: readableText(primary),
+        },
+        colors,
+      },
+      {
+        name: "Soft neutral",
+        description: "A lighter, quieter neutral theme.",
+        palette: {
+          primary: colors[1]!,
+          secondary: colors[4]!,
+          accent: colors[2]!,
+          text: readableText(colors[1]!),
+        },
+        colors,
+      },
+      {
+        name: "High contrast",
+        description: "Strong light and dark tones for clarity.",
+        palette: {
+          primary: colors[0]!,
+          secondary: colors[3]!,
+          accent: colors[1]!,
+          text: readableText(colors[0]!),
+        },
+        colors,
+      },
+      {
+        name: "Minimal",
+        description: "A restrained palette for a modern feel.",
+        palette: {
+          primary: colors[2]!,
+          secondary: colors[4]!,
+          accent: colors[0]!,
+          text: readableText(colors[2]!),
+        },
+        colors,
+      },
     ];
   }
 
@@ -155,25 +275,45 @@ export function generatePalettes(baseColor: string, generation = 0): PaletteCand
     {
       name: "Monochromatic",
       description: "A focused family of shades with a crisp contrast accent.",
-      palette: { primary: monochromaticPrimary, secondary: monochromaticColors[4]!, accent: monochromaticColors[2]!, text: readableText(monochromaticPrimary) },
+      palette: {
+        primary: monochromaticPrimary,
+        secondary: monochromaticColors[4]!,
+        accent: monochromaticColors[2]!,
+        text: readableText(monochromaticPrimary),
+      },
       colors: monochromaticColors,
     },
     {
       name: "Analogous",
       description: "Neighbouring hues for a naturally harmonious feel.",
-      palette: { primary: analogousPrimary, secondary: analogousColors[4]!, accent: analogousColors[2]!, text: readableText(analogousPrimary) },
+      palette: {
+        primary: analogousPrimary,
+        secondary: analogousColors[4]!,
+        accent: analogousColors[2]!,
+        text: readableText(analogousPrimary),
+      },
       colors: analogousColors,
     },
     {
       name: "Complementary",
       description: "A confident base and direct opposite for standout actions.",
-      palette: { primary: complementaryPrimary, secondary: complementaryColors[2]!, accent: complementaryColors[4]!, text: readableText(complementaryPrimary) },
+      palette: {
+        primary: complementaryPrimary,
+        secondary: complementaryColors[2]!,
+        accent: complementaryColors[4]!,
+        text: readableText(complementaryPrimary),
+      },
       colors: complementaryColors,
     },
     {
       name: "Soft pastel",
       description: "A gentler, muted version for a lighter atmosphere.",
-      palette: { primary: mutedPrimary, secondary: pastelColors[4]!, accent: pastelColors[1]!, text: readableText(mutedPrimary) },
+      palette: {
+        primary: mutedPrimary,
+        secondary: pastelColors[4]!,
+        accent: pastelColors[1]!,
+        text: readableText(mutedPrimary),
+      },
       colors: pastelColors,
     },
   ];

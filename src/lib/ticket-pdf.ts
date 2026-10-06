@@ -14,7 +14,10 @@ export type TicketPdfData = {
   ticketCode: string;
 };
 
-export async function downloadTicketPdf(ticket: TicketPdfData, fileName = `${ticket.ticketCode}.pdf`) {
+export async function downloadTicketPdf(
+  ticket: TicketPdfData,
+  fileName = `${ticket.ticketCode}.pdf`,
+) {
   if (typeof window === "undefined") {
     throw new Error("Ticket PDFs can only be generated in a browser.");
   }

@@ -13,7 +13,10 @@ export const Route = createFileRoute("/invite/$token")({
   head: () => ({
     meta: [
       { title: "Accept your invite — EventHub" },
-      { name: "description", content: "Accept your EventHub invitation and join your organization." },
+      {
+        name: "description",
+        content: "Accept your EventHub invitation and join your organization.",
+      },
       { property: "og:title", content: "Accept your invite — EventHub" },
       {
         property: "og:description",
@@ -43,15 +46,13 @@ function InvitePage() {
   const [busy, setBusy] = useState(false);
 
   useEffect(() => {
-    supabase
-      .rpc("get_invite_preview", { _token: token })
-      .then(({ data, error }) => {
-        if (error || !data || data.length === 0) {
-          setPreview("missing");
-          return;
-        }
-        setPreview(data[0] as Preview);
-      });
+    supabase.rpc("get_invite_preview", { _token: token }).then(({ data, error }) => {
+      if (error || !data || data.length === 0) {
+        setPreview("missing");
+        return;
+      }
+      setPreview(data[0] as Preview);
+    });
   }, [token]);
 
   async function acceptWithSession() {
@@ -117,7 +118,9 @@ function InvitePage() {
       </div>
       <div className="flex flex-1 items-center justify-center px-4 pb-16">
         <div className="surface-card w-full max-w-sm p-6 sm:p-8">
-          {preview === null && <p className="text-sm text-muted-foreground">Checking your invite…</p>}
+          {preview === null && (
+            <p className="text-sm text-muted-foreground">Checking your invite…</p>
+          )}
 
           {preview === "missing" && (
             <InviteProblem message="This invite link is not valid. Ask your organizer for a new one." />

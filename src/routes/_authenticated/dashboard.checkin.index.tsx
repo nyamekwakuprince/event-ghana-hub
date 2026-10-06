@@ -22,11 +22,13 @@ function CheckinIndexPage() {
       const now = new Date().toISOString();
       const { data, error } = await supabase
         .from("events")
-        .select("id, title, slug, image_url, image_crop_url, starts_at, ends_at, status, deleted_at")
+        .select(
+          "id, title, slug, image_url, image_crop_url, starts_at, ends_at, sale_cutoff_at, status, deleted_at",
+        )
         .eq("organization_id", org!.id)
         .eq("status", "published")
         .is("deleted_at", null)
-        .gte("ends_at", now)
+        .gt("sale_cutoff_at", now)
         .order("starts_at", { ascending: true });
       if (error) throw error;
       return data ?? [];

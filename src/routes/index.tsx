@@ -75,7 +75,8 @@ function Landing() {
               Built in Ghana, for Ghanaian organizers
             </Badge>
             <h1 className="max-w-3xl text-4xl leading-tight font-bold sm:text-6xl">
-              Sell tickets from a site that looks like <span className="text-gradient-brand">your brand</span>.
+              Sell tickets from a site that looks like{" "}
+              <span className="text-gradient-brand">your brand</span>.
             </h1>
             <p className="mt-5 max-w-xl text-base text-muted-foreground sm:text-lg">
               EventHub gives concert promoters, conference hosts and church event teams their own
@@ -115,9 +116,21 @@ function Landing() {
         <section className="border-y border-border/60 bg-secondary/40">
           <div className="mx-auto grid max-w-6xl gap-8 px-4 py-14 sm:grid-cols-3 sm:px-6">
             {[
-              { icon: Building2, title: "1. We create your organization", body: "You tell us your brand, we set up your space." },
-              { icon: BadgeCheck, title: "2. You accept your invite", body: "A one-time link creates your owner account." },
-              { icon: Users, title: "3. You bring your team", body: "Add the people who run your events with you." },
+              {
+                icon: Building2,
+                title: "1. We create your organization",
+                body: "You tell us your brand, we set up your space.",
+              },
+              {
+                icon: BadgeCheck,
+                title: "2. You accept your invite",
+                body: "A one-time link creates your owner account.",
+              },
+              {
+                icon: Users,
+                title: "3. You bring your team",
+                body: "Add the people who run your events with you.",
+              },
             ].map((s) => (
               <div key={s.title}>
                 <s.icon className="size-5 text-primary" />

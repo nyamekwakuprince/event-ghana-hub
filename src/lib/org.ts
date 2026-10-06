@@ -32,8 +32,10 @@ export function normalizeBrandPalette(value: unknown): BrandPalette {
   if (!value || typeof value !== "object") return defaultBrandPalette;
   const candidate = value as Partial<BrandPalette>;
   return {
-    primary: typeof candidate.primary === "string" ? candidate.primary : defaultBrandPalette.primary,
-    secondary: typeof candidate.secondary === "string" ? candidate.secondary : defaultBrandPalette.secondary,
+    primary:
+      typeof candidate.primary === "string" ? candidate.primary : defaultBrandPalette.primary,
+    secondary:
+      typeof candidate.secondary === "string" ? candidate.secondary : defaultBrandPalette.secondary,
     accent: typeof candidate.accent === "string" ? candidate.accent : defaultBrandPalette.accent,
     text: typeof candidate.text === "string" ? candidate.text : defaultBrandPalette.text,
   };

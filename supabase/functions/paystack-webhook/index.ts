@@ -1,17 +1,27 @@
 import { createClient } from "https://esm.sh/@supabase/supabase-js@2";
 
 async function verifySignature(body: string, signature: string, secret: string) {
-  const key = await crypto.subtle.importKey("raw", new TextEncoder().encode(secret), { name: "HMAC", hash: "SHA-512" }, false, ["sign"]);
-  const digest = new Uint8Array(await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body)));
+  const key = await crypto.subtle.importKey(
+    "raw",
+    new TextEncoder().encode(secret),
+    { name: "HMAC", hash: "SHA-512" },
+    false,
+    ["sign"],
+  );
+  const digest = new Uint8Array(
+    await crypto.subtle.sign("HMAC", key, new TextEncoder().encode(body)),
+  );
   const expected = Array.from(digest, (byte) => byte.toString(16).padStart(2, "0")).join("");
   if (expected.length !== signature.length) return false;
   let difference = 0;
-  for (let index = 0; index < expected.length; index++) difference |= expected.charCodeAt(index) ^ signature.charCodeAt(index);
+  for (let index = 0; index < expected.length; index++)
+    difference |= expected.charCodeAt(index) ^ signature.charCodeAt(index);
   return difference === 0;
 }
 
 Deno.serve(async (request) => {
-  if (request.method !== "POST") return Response.json({ error: "Method not allowed" }, { status: 405 });
+  if (request.method !== "POST")
+    return Response.json({ error: "Method not allowed" }, { status: 405 });
   const secret = Deno.env.get("PAYSTACK_SECRET_KEY");
   const signature = request.headers.get("x-paystack-signature");
   if (!secret || !signature) {
@@ -30,8 +40,14 @@ Deno.serve(async (request) => {
     if (payload.event !== "charge.success") return Response.json({ received: true });
     const reference = payload.data?.reference;
     const amount = payload.data?.amount;
-    if (typeof reference !== "string" || !Number.isInteger(amount) || payload.data?.currency !== "GHS") {
-      console.error("[paystack-webhook] Successful charge payload has invalid reference, amount, or currency.");
+    if (
+      typeof reference !== "string" ||
+      !Number.isInteger(amount) ||
+      payload.data?.currency !== "GHS"
+    ) {
+      console.error(
+        "[paystack-webhook] Successful charge payload has invalid reference, amount, or currency.",
+      );
       return Response.json({ error: "Invalid charge payload" }, { status: 400 });
     }
 
