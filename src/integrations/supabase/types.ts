@@ -24,6 +24,8 @@ export type Database = {
           image_crop_url: string | null
           image_url: string | null
           organization_id: string
+          original_scheduled_date: string
+          sale_cutoff_at: string | null
           slug: string
           starts_at: string
           status: Database["public"]["Enums"]["event_status"]
@@ -40,6 +42,8 @@ export type Database = {
           image_crop_url?: string | null
           image_url?: string | null
           organization_id: string
+          original_scheduled_date: string
+          sale_cutoff_at?: string | null
           slug: string
           starts_at: string
           status?: Database["public"]["Enums"]["event_status"]
@@ -56,6 +60,8 @@ export type Database = {
           image_crop_url?: string | null
           image_url?: string | null
           organization_id?: string
+          original_scheduled_date?: string
+          sale_cutoff_at?: string | null
           slug?: string
           starts_at?: string
           status?: Database["public"]["Enums"]["event_status"]
@@ -558,6 +564,11 @@ export type Database = {
       }
       decline_invite: { Args: { _token: string }; Returns: boolean }
       delete_org_test_data: { Args: { org_id: string }; Returns: Json }
+      event_sales_cutoff: { Args: { p_starts_at: string }; Returns: string }
+      event_schedule_change_deadline: {
+        Args: { p_original_date: string }
+        Returns: string
+      }
       expire_pending_orders: { Args: never; Returns: number }
       get_invite_preview: {
         Args: { _token: string }
