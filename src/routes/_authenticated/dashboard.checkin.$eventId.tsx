@@ -1,3 +1,4 @@
+import { isEventPast } from "@/lib/event-schedule";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Camera, CameraOff, CheckCircle2, Loader2, Search, XCircle } from "lucide-react";
