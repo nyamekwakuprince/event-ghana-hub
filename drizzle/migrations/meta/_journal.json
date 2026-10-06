@@ -1,0 +1,13 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1791288112252,
+      "tag": "0000_event_schedule_and_ticket_sales_rules",
+      "breakpoints": true
+    }
+  ]
+}

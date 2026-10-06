@@ -83,7 +83,7 @@ export function useRoles(userId: string | undefined, sessionReady: boolean) {
         const { data, error: queryError } = await supabase
           .from("user_roles")
           .select("role")
-          .eq("user_id", userId);
+          .eq("user_id", userId!);
         if (!active) return;
         if (queryError) {
           console.error("[auth] loading user roles failed", queryError);

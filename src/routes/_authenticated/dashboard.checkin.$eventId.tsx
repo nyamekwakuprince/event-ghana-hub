@@ -1,3 +1,4 @@
+import { isEventPast } from "@/lib/event-schedule";
 import { createFileRoute, Link } from "@tanstack/react-router";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { ArrowLeft, Camera, CameraOff, CheckCircle2, Loader2, Search, XCircle } from "lucide-react";
@@ -197,7 +198,7 @@ function CheckinEventPage() {
     },
   });
 
-  const eventEnded = event.data ? new Date(event.data.sale_cutoff_at) <= new Date() : false;
+  const eventEnded = event.data ? isEventPast(event.data.sale_cutoff_at) : false;
 
   /* ── Stop camera if event has ended ── */
   useEffect(() => {
