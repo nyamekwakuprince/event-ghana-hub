@@ -46,7 +46,7 @@ export function getEventSaleCutoff(startsAt: string | Date): Date {
 export function getScheduleChangeDeadline(originalScheduledDate: string): Date {
   const [year, month, day] = originalScheduledDate.split("-").map(Number);
   if (!year || !month || !day) throw new Error("Invalid original scheduled date");
-  return accraWallTimeToDate(year, month, day + 5, 0);
+  return accraWallTimeToDate(year, month, day + 5, 12);
 }
 
 export function isEventPast(saleCutoffAt: string, now = Date.now()): boolean {

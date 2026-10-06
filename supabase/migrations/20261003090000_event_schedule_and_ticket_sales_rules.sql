@@ -67,9 +67,9 @@ BEFORE INSERT OR UPDATE ON public.events
 FOR EACH ROW EXECUTE FUNCTION public.enforce_event_schedule_deadline();
 
 ALTER TABLE public.ticket_tiers
-  DROP CONSTRAINT IF EXISTS ticket_sales_dates_valid,
-  DROP COLUMN IF EXISTS sales_start,
-  DROP COLUMN IF EXISTS sales_end;
+  DROP CONSTRAINT IF EXISTS ticket_sales_dates_valid;
+COMMENT ON COLUMN public.ticket_tiers.sales_start IS 'DEPRECATED: replaced by events.sale_cutoff_at';
+COMMENT ON COLUMN public.ticket_tiers.sales_end IS 'DEPRECATED: replaced by events.sale_cutoff_at';
 
 CREATE OR REPLACE FUNCTION public.register_for_event(
   p_event_id uuid,
