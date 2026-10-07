@@ -8,6 +8,13 @@
       "when": 1791288112252,
       "tag": "0000_event_schedule_and_ticket_sales_rules",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1791360639325,
+      "tag": "0001_security_audit_fixes",
+      "breakpoints": true
     }
   ]
 }
