@@ -593,23 +593,6 @@ export type Database = {
           use_photo_hero: boolean
         }[]
       }
-      get_ticket_confirmation: {
-        Args: { _ticket_code: string }
-        Returns: {
-          buyer_email: string
-          buyer_name: string
-          buyer_phone: string
-          event_ends_at: string
-          event_starts_at: string
-          event_title: string
-          event_venue: string
-          payment_status: Database["public"]["Enums"]["ticket_payment_status"]
-          quantity: number
-          status: Database["public"]["Enums"]["registration_status"]
-          ticket_code: string
-          ticket_tier_name: string
-        }[]
-      }
       has_role: {
         Args: {
           _role: Database["public"]["Enums"]["app_role"]
