@@ -1,0 +1,2 @@
+ALTER TABLE public.tickets DROP CONSTRAINT tickets_tier_id_fkey;
+COMMENT ON COLUMN public.tickets.tier_id IS 'DEPRECATED: legacy link replaced by ticket_tier_id; constraint dropped to remove ambiguous tickets<->ticket_tiers relationship';
