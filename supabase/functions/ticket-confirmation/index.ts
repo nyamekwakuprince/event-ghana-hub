@@ -26,7 +26,7 @@ Deno.serve(async (request) => {
     const { data: ticket, error } = await supabase
       .from("tickets")
       .select(
-        "ticket_code, buyer_name, buyer_email, buyer_phone, quantity, status, payment_status, events(title, venue, starts_at), ticket_tiers(name)",
+        "ticket_code, buyer_name, buyer_email, buyer_phone, quantity, status, payment_status, events(title, venue, starts_at), ticket_tiers!tickets_ticket_tier_id_fkey(name)",
       )
       .eq("ticket_code", ticketCode)
       .maybeSingle();
