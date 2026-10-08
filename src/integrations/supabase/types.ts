@@ -507,13 +507,6 @@ export type Database = {
             referencedRelation: "ticket_tiers"
             referencedColumns: ["id"]
           },
-          {
-            foreignKeyName: "tickets_tier_id_fkey"
-            columns: ["tier_id"]
-            isOneToOne: false
-            referencedRelation: "ticket_tiers"
-            referencedColumns: ["id"]
-          },
         ]
       }
       user_roles: {
