@@ -13,7 +13,7 @@ export const Route = createFileRoute("/tickets/$ticketCode")({
   component: TicketConfirmationPage,
 });
 
-type TicketDetails = TicketPdfData;
+type TicketDetails = TicketPdfData & { organizationSlug: string };
 
 function TicketConfirmationPage() {
   const { ticketCode } = Route.useParams();
@@ -158,7 +158,9 @@ function TicketConfirmationPage() {
             {downloading ? "Preparing PDF..." : "Download ticket (PDF)"}
           </Button>
           <Button variant="outline" asChild>
-            <Link to="/">Back to home</Link>
+            <Link to="/o/$slug" params={{ slug: ticket.organizationSlug }}>
+              Back to home
+            </Link>
           </Button>
         </div>
       </div>

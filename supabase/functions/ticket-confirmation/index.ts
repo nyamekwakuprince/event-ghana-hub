@@ -26,7 +26,7 @@ Deno.serve(async (request) => {
     const { data: ticket, error } = await supabase
       .from("tickets")
       .select(
-        "ticket_code, buyer_name, buyer_email, buyer_phone, quantity, status, payment_status, events(title, venue, starts_at), ticket_tiers!tickets_ticket_tier_id_fkey(name)",
+        "ticket_code, buyer_name, buyer_email, buyer_phone, quantity, status, payment_status, events(title, venue, starts_at, organizations(slug)), ticket_tiers!tickets_ticket_tier_id_fkey(name)",
       )
       .eq("ticket_code", ticketCode)
       .maybeSingle();
@@ -41,7 +41,13 @@ Deno.serve(async (request) => {
     }
     const event = Array.isArray(ticket.events) ? ticket.events[0] : ticket.events;
     const tier = Array.isArray(ticket.ticket_tiers) ? ticket.ticket_tiers[0] : ticket.ticket_tiers;
-    if (!event || !tier) throw new Error("Ticket event or tier details are missing.");
+    const organization = event
+      ? Array.isArray(event.organizations)
+        ? event.organizations[0]
+        : event.organizations
+      : null;
+    if (!event || !tier || !organization?.slug)
+      throw new Error("Ticket event, organization, or tier details are missing.");
     return Response.json(
       {
         ticket: {
@@ -55,6 +61,7 @@ Deno.serve(async (request) => {
           eventTitle: event.title,
           venue: event.venue,
           startsAt: event.starts_at,
+          organizationSlug: organization.slug,
           ticketTierName: tier.name,
         },
       },
