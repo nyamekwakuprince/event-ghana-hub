@@ -627,7 +627,7 @@ export type Database = {
           ticket_tier_name: string
         }[]
       }
-      purge_expired_deleted_events: { Args: never; Returns: number }
+      purge_expired_deleted_events: { Args: never; Returns: Json }
       purge_expired_deleted_gallery_photos: { Args: never; Returns: number }
       register_for_event: {
         Args: {
