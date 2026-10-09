@@ -1,7 +1,7 @@
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import { Copy, Menu, MessageCircle, Search, Share2, Ticket, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -12,11 +12,35 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { brandStyle, publicLogoUrl, usePublicOrg } from "@/lib/org";
+import { brandStyle, publicLogoUrl, publicOrgQueryOptions, usePublicOrg } from "@/lib/org";
 import { supabase } from "@/integrations/supabase/client";
 
 export const Route = createFileRoute("/o/$slug")({
-  head: () => ({ meta: [{ title: "EventHub organizer" }] }),
+  loader: async ({ context, params }) => {
+    const org = await context.queryClient
+      .ensureQueryData(publicOrgQueryOptions(params.slug))
+      .catch(() => null);
+    if (org) {
+      await context.queryClient.ensureQueryData(publicEventsQueryOptions(org.id)).catch(() => null);
+    }
+    return { orgName: org?.name ?? null };
+  },
+  head: ({ loaderData }) => {
+    const title = loaderData?.orgName ? `${loaderData.orgName} — Events` : "EventHub organizer";
+    const description = loaderData?.orgName
+      ? `Upcoming events and tickets from ${loaderData.orgName}.`
+      : "Organizer events and tickets on EventHub.";
+    return {
+      meta: [
+        { title },
+        { name: "description", content: description },
+        { property: "og:title", content: title },
+        { property: "og:description", content: description },
+        { property: "og:type", content: "website" },
+        { name: "twitter:card", content: "summary" },
+      ],
+    };
+  },
   component: PublicOrganizationLayout,
 });
 
@@ -256,16 +280,20 @@ export function PublicPage({
 }
 
 export function usePublicEvents(orgId: string | undefined) {
-  return useQuery({
+  return useQuery({ ...publicEventsQueryOptions(orgId ?? ""), enabled: !!orgId });
+}
+
+export function publicEventsQueryOptions(orgId: string) {
+  return queryOptions({
     queryKey: ["public-events", orgId],
-    enabled: !!orgId,
+    staleTime: 30_000,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("events")
         .select(
           "id, title, slug, description, image_url, image_crop_url, venue, starts_at, ends_at, sale_cutoff_at, status, deleted_at",
         )
-        .eq("organization_id", orgId!)
+        .eq("organization_id", orgId)
         .eq("status", "published")
         .is("deleted_at", null)
         .order("starts_at");
@@ -282,7 +310,7 @@ export function usePublicEvents(orgId: string | undefined) {
         supabase
           .from("gallery_photos")
           .select("event_id")
-          .eq("organization_id", orgId!)
+          .eq("organization_id", orgId)
           .in("event_id", eventIds),
       ]);
       if (tierResult.error) throw tierResult.error;
