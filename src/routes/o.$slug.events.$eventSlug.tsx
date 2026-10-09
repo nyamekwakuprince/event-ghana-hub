@@ -1,5 +1,5 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, MapPin } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
@@ -7,12 +7,31 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
-import { usePublicOrg } from "@/lib/org";
+import { publicOrgQueryOptions, usePublicOrg } from "@/lib/org";
 import { isEventPast } from "@/lib/event-schedule";
 import type { TicketPdfData } from "@/lib/ticket-pdf";
 import { ShareButton, usePublicMetadata, WhatsAppButton } from "./o.$slug";
 
 export const Route = createFileRoute("/o/$slug/events/$eventSlug")({
+  loader: async ({ context, params }) => {
+    const organization = await context.queryClient.ensureQueryData(
+      publicOrgQueryOptions(params.slug),
+    );
+    if (!organization) return { organization: null, event: null, tiers: [], photos: [] };
+
+    const event = await context.queryClient.ensureQueryData(
+      publicEventQueryOptions(organization.id, params.eventSlug),
+    );
+    if (!event) return { organization, event: null, tiers: [], photos: [] };
+
+    const [tiers, photos] = await Promise.all([
+      context.queryClient.ensureQueryData(publicEventTiersQueryOptions(event.id)),
+      context.queryClient.ensureQueryData(
+        publicEventPhotosQueryOptions(organization.id, event.id),
+      ),
+    ]);
+    return { organization, event, tiers, photos };
+  },
   component: PublicEventDetail,
 });
 
@@ -28,20 +47,17 @@ type PublicTier = {
 
 const platformFeePercent = 7;
 
-function PublicEventDetail() {
-  const navigate = useNavigate();
-  const { slug, eventSlug } = Route.useParams();
-  const organization = usePublicOrg(slug);
-  const event = useQuery({
-    queryKey: ["public-event", organization.data?.id, eventSlug],
-    enabled: !!organization.data?.id,
+function publicEventQueryOptions(organizationId: string, eventSlug: string) {
+  return queryOptions({
+    queryKey: ["public-event", organizationId, eventSlug],
+    staleTime: 30_000,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("events")
         .select(
           "id, title, slug, description, image_url, image_crop_url, venue, starts_at, ends_at, sale_cutoff_at",
         )
-        .eq("organization_id", organization.data!.id)
+        .eq("organization_id", organizationId)
         .eq("slug", eventSlug)
         .eq("status", "published")
         .is("deleted_at", null)
@@ -50,33 +66,79 @@ function PublicEventDetail() {
       return data;
     },
   });
-  const tiers = useQuery({
-    queryKey: ["public-event-tiers", event.data?.id],
-    enabled: !!event.data?.id,
-    queryFn: async () => {
+}
+
+function publicEventTiersQueryOptions(eventId: string) {
+  return queryOptions({
+    queryKey: ["public-event-tiers", eventId],
+    staleTime: 30_000,
+    queryFn: async (): Promise<PublicTier[]> => {
       const { data, error } = await supabase
         .from("ticket_tiers")
         .select("id, name, price, quantity, capacity, quantity_sold, admits_per_ticket")
-        .eq("event_id", event.data!.id)
+        .eq("event_id", eventId)
         .order("created_at");
       if (error) throw error;
       return (data ?? []) as PublicTier[];
     },
   });
-  const photos = useQuery({
-    queryKey: ["public-event-photos", organization.data?.id, event.data?.id],
-    enabled: !!organization.data?.id && !!event.data?.id,
+}
+
+function publicEventPhotosQueryOptions(organizationId: string, eventId: string) {
+  return queryOptions({
+    queryKey: ["public-event-photos", organizationId, eventId],
+    staleTime: 30_000,
     queryFn: async () => {
       const { data, error } = await supabase
         .from("gallery_photos")
         .select("id, image_url, caption, created_at")
-        .eq("organization_id", organization.data!.id)
-        .eq("event_id", event.data!.id)
+        .eq("organization_id", organizationId)
+        .eq("event_id", eventId)
         .is("deleted_at", null)
         .order("created_at", { ascending: false });
       if (error) throw error;
       return data ?? [];
     },
+  });
+}
+
+function PublicEventDetail() {
+  const navigate = useNavigate();
+  const { slug, eventSlug } = Route.useParams();
+  const loaderData = Route.useLoaderData();
+  const queryClient = useQueryClient();
+  if (loaderData.organization) {
+    queryClient.setQueryData(
+      publicOrgQueryOptions(slug).queryKey,
+      loaderData.organization,
+    );
+    if (loaderData.event) {
+      queryClient.setQueryData(
+        publicEventQueryOptions(loaderData.organization.id, eventSlug).queryKey,
+        loaderData.event,
+      );
+      queryClient.setQueryData(
+        publicEventTiersQueryOptions(loaderData.event.id).queryKey,
+        loaderData.tiers,
+      );
+      queryClient.setQueryData(
+        publicEventPhotosQueryOptions(loaderData.organization.id, loaderData.event.id).queryKey,
+        loaderData.photos,
+      );
+    }
+  }
+  const organization = usePublicOrg(slug);
+  const event = useQuery({
+    ...publicEventQueryOptions(organization.data?.id ?? "", eventSlug),
+    enabled: !!organization.data?.id,
+  });
+  const tiers = useQuery({
+    ...publicEventTiersQueryOptions(event.data?.id ?? ""),
+    enabled: !!event.data?.id,
+  });
+  const photos = useQuery({
+    ...publicEventPhotosQueryOptions(organization.data?.id ?? "", event.data?.id ?? ""),
+    enabled: !!organization.data?.id && !!event.data?.id,
   });
   const [selectedTierId, setSelectedTierId] = useState<string | null>(null);
   const [buyerName, setBuyerName] = useState("");
