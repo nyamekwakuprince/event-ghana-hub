@@ -626,7 +626,7 @@ export type Database = {
         Args: {
           p_buyer_email: string
           p_buyer_name: string
-          p_buyer_phone?: string
+          p_buyer_phone: string
           p_event_id: string
           p_payment_status?: Database["public"]["Enums"]["ticket_payment_status"]
           p_quantity?: number

@@ -1,6 +1,6 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
-import { CalendarDays, MapPin } from "lucide-react";
+import { CalendarDays, LoaderCircle, MapPin } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -147,6 +147,8 @@ function PublicEventDetail() {
   const [quantity, setQuantity] = useState(1);
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
+  const [reviewing, setReviewing] = useState(false);
+  const [paymentTicketCode, setPaymentTicketCode] = useState<string | null>(null);
 
   useEffect(() => {
     if (!tiers.data || tiers.data.length === 0) return;
@@ -185,59 +187,78 @@ function PublicEventDetail() {
       setError("Please add your name and email.");
       return;
     }
+    if (!cleanPhone) {
+      setError("Please add your phone number.");
+      return;
+    }
     if (remaining !== null && safeQuantity > remaining) {
       setError("The selected quantity exceeds the remaining capacity for this tier.");
       return;
     }
+    setError(null);
+    if (Number(selectedTier.price) > 0) {
+      setReviewing(true);
+      return;
+    }
+
+    setSubmitting(true);
+    try {
+      const ticketCode = await createRegistrationTicket();
+      await navigate({ to: "/tickets/$ticketCode", params: { ticketCode } });
+    } catch (submitError) {
+      setError((submitError as Error).message || "Unable to complete registration right now.");
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  async function createRegistrationTicket() {
+    if (!event.data || !selectedTier) throw new Error("Select a valid ticket tier.");
+    const { data, error: rpcError } = await supabase.rpc("register_for_event", {
+      p_event_id: event.data.id,
+      p_ticket_tier_id: selectedTier.id,
+      p_buyer_name: buyerName.trim(),
+      p_buyer_email: buyerEmail.trim(),
+      p_buyer_phone: buyerPhone.trim(),
+      p_quantity: Math.max(1, Number(quantity) || 1),
+      p_payment_status: Number(selectedTier.price) <= 0 ? "free" : "pending",
+    });
+    if (rpcError) throw rpcError;
+    const ticket = Array.isArray(data) ? data[0] : data;
+    if (!ticket?.ticket_code)
+      throw new Error("Registration succeeded but no ticket code was returned.");
+    const confirmationTicket: TicketPdfData = {
+      eventTitle: event.data.title,
+      venue: event.data.venue,
+      startsAt: event.data.starts_at,
+      buyerName: buyerName.trim(),
+      buyerEmail: buyerEmail.trim(),
+      buyerPhone: buyerPhone.trim(),
+      ticketTierName: selectedTier.name,
+      quantity: Math.max(1, Number(quantity) || 1),
+      status: "valid",
+      paymentStatus: Number(selectedTier.price) <= 0 ? "free" : "pending",
+      ticketCode: ticket.ticket_code,
+    };
+    sessionStorage.setItem("eventhub_last_ticket", JSON.stringify(confirmationTicket));
+    return ticket.ticket_code;
+  }
+
+  async function onProceedToPayment() {
+    if (!event.data || !selectedTier) return;
     setSubmitting(true);
     setError(null);
     try {
-      const payload: {
-        p_event_id: string;
-        p_ticket_tier_id: string;
-        p_buyer_name: string;
-        p_buyer_email: string;
-        p_quantity: number;
-        p_payment_status: "free" | "pending" | "paid";
-        p_buyer_phone?: string;
-      } = {
-        p_event_id: event.data.id,
-        p_ticket_tier_id: selectedTier.id,
-        p_buyer_name: cleanName,
-        p_buyer_email: cleanEmail,
-        p_quantity: safeQuantity,
-        p_payment_status: free || Number(selectedTier.price) === 0 ? "free" : "pending",
-      };
-      if (cleanPhone) {
-        payload.p_buyer_phone = cleanPhone;
-      }
-      const { data, error: rpcError } = await supabase.rpc("register_for_event", payload);
-      if (rpcError) throw rpcError;
-      const ticket = Array.isArray(data) ? data[0] : data;
-      if (!ticket?.ticket_code)
-        throw new Error("Registration succeeded but no ticket code was returned.");
-      const confirmationTicket: TicketPdfData = {
-        eventTitle: event.data.title,
-        venue: event.data.venue,
-        startsAt: event.data.starts_at,
-        buyerName: cleanName,
-        buyerEmail: cleanEmail,
-        buyerPhone: cleanPhone || null,
-        ticketTierName: selectedTier.name,
-        quantity: safeQuantity,
-        status: "valid",
-        paymentStatus: free || Number(selectedTier.price) === 0 ? "free" : "pending",
-        ticketCode: ticket.ticket_code,
-      };
-      sessionStorage.setItem("eventhub_last_ticket", JSON.stringify(confirmationTicket));
-      const destination =
-        free || Number(selectedTier.price) === 0 ? "/tickets/$ticketCode" : "/checkout/$ticketCode";
-      await navigate({
-        to: destination,
-        params: { ticketCode: ticket.ticket_code },
-      });
+      const ticketCode = paymentTicketCode ?? (await createRegistrationTicket());
+      if (!paymentTicketCode) setPaymentTicketCode(ticketCode);
+      const { data, error: paymentError } = await supabase.functions.invoke<{
+        authorizationUrl: string;
+      }>("initialize-payment", { body: { ticketCode } });
+      if (paymentError) throw paymentError;
+      if (!data?.authorizationUrl) throw new Error("Paystack did not return a checkout link.");
+      window.location.assign(data.authorizationUrl);
     } catch (submitError) {
-      setError((submitError as Error).message || "Unable to complete registration right now.");
+      setError((submitError as Error).message || "Unable to start payment right now.");
     } finally {
       setSubmitting(false);
     }
@@ -327,7 +348,82 @@ function PublicEventDetail() {
           <section className="mt-8 rounded-xl border border-border/60 bg-secondary/40 p-5">
             <h2 className="font-display text-xl font-semibold text-primary">Tickets</h2>
 
-            {free ? (
+            {reviewing ? (
+              <div className="mt-4 space-y-5">
+                <h3 className="font-display text-lg font-semibold text-primary">
+                  Review your registration
+                </h3>
+                <dl className="grid gap-3 rounded-lg border border-border bg-background p-4 text-sm sm:grid-cols-2">
+                  <div>
+                    <dt className="text-muted-foreground">Name</dt>
+                    <dd className="font-medium">{buyerName}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Email</dt>
+                    <dd className="font-medium">{buyerEmail}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Phone</dt>
+                    <dd className="font-medium">{buyerPhone}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Ticket tier</dt>
+                    <dd className="font-medium">{selectedTier?.name}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Quantity</dt>
+                    <dd className="font-medium">{quantity}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Subtotal</dt>
+                    <dd className="font-medium">GHS {subtotal.toFixed(2)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Platform fee (7%)</dt>
+                    <dd className="font-medium">GHS {fee.toFixed(2)}</dd>
+                  </div>
+                  <div>
+                    <dt className="text-muted-foreground">Total</dt>
+                    <dd className="font-semibold text-primary">GHS {total.toFixed(2)}</dd>
+                  </div>
+                </dl>
+                {error && (
+                  <p className="text-sm text-destructive" role="alert">
+                    {error}
+                  </p>
+                )}
+                <div className="flex flex-wrap gap-3">
+                  <Button
+                    type="button"
+                    variant="outline"
+                    disabled={submitting || !!paymentTicketCode}
+                    onClick={() => {
+                      setReviewing(false);
+                      setError(null);
+                    }}
+                  >
+                    Edit
+                  </Button>
+                  <Button type="button" disabled={submitting} onClick={() => void onProceedToPayment()}>
+                    {submitting ? (
+                      <>
+                        <LoaderCircle className="animate-spin" aria-hidden="true" />
+                        Preparing payment...
+                      </>
+                    ) : paymentTicketCode ? (
+                      "Retry payment"
+                    ) : (
+                      "Proceed to payment"
+                    )}
+                  </Button>
+                </div>
+                {paymentTicketCode && (
+                  <p className="text-xs text-muted-foreground">
+                    Your ticket has been reserved. Retry payment to continue with this registration.
+                  </p>
+                )}
+              </div>
+            ) : free ? (
               <div className="mt-4 space-y-4">
                 <p className="text-2xl font-semibold text-accent">Free</p>
                 <form className="space-y-4" onSubmit={onRegister}>
@@ -352,12 +448,13 @@ function PublicEventDetail() {
                       />
                     </div>
                     <div className="space-y-2 md:col-span-2">
-                      <Label htmlFor="buyer-phone">Phone (optional)</Label>
+                      <Label htmlFor="buyer-phone">Phone</Label>
                       <Input
                         id="buyer-phone"
                         value={buyerPhone}
                         onChange={(e) => setBuyerPhone(e.target.value)}
                         placeholder="+233 20 000 0000"
+                        required
                       />
                     </div>
                     <div className="space-y-2">
@@ -463,12 +560,13 @@ function PublicEventDetail() {
                         />
                       </div>
                       <div className="space-y-2 md:col-span-2">
-                        <Label htmlFor="paid-phone">Phone (optional)</Label>
+                        <Label htmlFor="paid-phone">Phone</Label>
                         <Input
                           id="paid-phone"
                           value={buyerPhone}
                           onChange={(e) => setBuyerPhone(e.target.value)}
                           placeholder="+233 20 000 0000"
+                          required
                         />
                       </div>
                       <div className="space-y-2">
@@ -504,7 +602,11 @@ function PublicEventDetail() {
                       disabled={submitting || getRemaining(selectedTier) === 0}
                       className="w-full md:w-auto"
                     >
-                      {submitting ? "Preparing checkout..." : "Continue to checkout"}
+                      {submitting
+                        ? "Registering..."
+                        : Number(selectedTier.price) <= 0
+                          ? "Get free tickets"
+                          : "Review order"}
                     </Button>
                   </form>
                 )}
