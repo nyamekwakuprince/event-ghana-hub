@@ -1,7 +1,7 @@
 import { createFileRoute, Link, Outlet } from "@tanstack/react-router";
 import { Copy, Menu, MessageCircle, Search, Share2, Ticket, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { toast } from "sonner";
 
 import { Button } from "@/components/ui/button";
@@ -20,10 +20,12 @@ export const Route = createFileRoute("/o/$slug")({
     const org = await context.queryClient
       .ensureQueryData(publicOrgQueryOptions(params.slug))
       .catch(() => null);
-    if (org) {
-      await context.queryClient.ensureQueryData(publicEventsQueryOptions(org.id)).catch(() => null);
-    }
-    return { orgName: org?.name ?? null };
+    const events = org
+      ? await context.queryClient
+          .ensureQueryData(publicEventsQueryOptions(org.id))
+          .catch(() => null)
+      : null;
+    return { org, events, orgName: org?.name ?? null };
   },
   head: ({ loaderData }) => {
     const title = loaderData?.orgName ? `${loaderData.orgName} — Events` : "EventHub organizer";
@@ -46,6 +48,14 @@ export const Route = createFileRoute("/o/$slug")({
 
 function PublicOrganizationLayout() {
   const { slug } = Route.useParams();
+  const loaderData = Route.useLoaderData();
+  const queryClient = useQueryClient();
+  // Seed the browser cache with what the server already loaded, so no loading flash.
+  if (loaderData.org && !queryClient.getQueryData(publicOrgQueryOptions(slug).queryKey)) {
+    queryClient.setQueryData(publicOrgQueryOptions(slug).queryKey, loaderData.org);
+    if (loaderData.events)
+      queryClient.setQueryData(publicEventsQueryOptions(loaderData.org.id).queryKey, loaderData.events);
+  }
   const organization = usePublicOrg(slug);
   const org = organization.data;
   const logoUrl = publicLogoUrl(org?.logo_url);
