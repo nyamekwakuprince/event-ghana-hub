@@ -311,37 +311,22 @@ export function publicEventsQueryOptions(orgId: string) {
       const publicEvents = data ?? [];
       if (publicEvents.length === 0) return [];
       const eventIds = publicEvents.map((event) => event.id);
-      const [tierResult, photoResult] = await Promise.all([
-        supabase
-          .from("ticket_tiers")
-          .select("id, event_id, name, price")
-          .in("event_id", eventIds)
-          .order("created_at"),
-        supabase
-          .from("gallery_photos")
-          .select("event_id")
-          .eq("organization_id", orgId)
-          .in("event_id", eventIds),
-      ]);
+      const tierResult = await supabase
+        .from("ticket_tiers")
+        .select("event_id, price")
+        .in("event_id", eventIds);
       if (tierResult.error) throw tierResult.error;
-      if (photoResult.error) throw photoResult.error;
 
-      const tiersByEvent = new Map<string, { id: string; name: string; price: number }[]>();
+      const tiersByEvent = new Map<string, { price: number }[]>();
       for (const tier of tierResult.data ?? []) {
         const tiers = tiersByEvent.get(tier.event_id) ?? [];
-        tiers.push({ id: tier.id, name: tier.name, price: Number(tier.price) });
+        tiers.push({ price: Number(tier.price) });
         tiersByEvent.set(tier.event_id, tiers);
-      }
-      const photoCounts = new Map<string, number>();
-      for (const photo of photoResult.data ?? []) {
-        if (photo.event_id)
-          photoCounts.set(photo.event_id, (photoCounts.get(photo.event_id) ?? 0) + 1);
       }
 
       return publicEvents.map((event) => ({
         ...event,
         ticketTiers: tiersByEvent.get(event.id) ?? [],
-        photoCount: photoCounts.get(event.id) ?? 0,
       }));
     },
   });

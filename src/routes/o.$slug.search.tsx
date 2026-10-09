@@ -64,12 +64,14 @@ function PublicEventSearchPage() {
           <SearchResultsSection
             title="Upcoming"
             events={upcoming}
+            isPast={false}
             slug={slug}
             fallbackImage={organization.data.logo_url}
           />
           <SearchResultsSection
             title="Past"
             events={past}
+            isPast={true}
             slug={slug}
             fallbackImage={organization.data.logo_url}
           />
@@ -79,16 +81,18 @@ function PublicEventSearchPage() {
   );
 }
 
-type SearchEvent = PublicEventCardData & { photoCount: number };
+type SearchEvent = PublicEventCardData;
 
 function SearchResultsSection({
   title,
   events,
+  isPast,
   slug,
   fallbackImage,
 }: {
   title: string;
   events: SearchEvent[];
+  isPast: boolean;
   slug: string;
   fallbackImage: string | null;
 }) {
@@ -106,7 +110,7 @@ function SearchResultsSection({
               key={event.id}
               event={event}
               href={{ to: "/o/$slug/events/$eventSlug", params: { slug, eventSlug: event.slug } }}
-              photoCount={event.photoCount}
+              isPast={isPast}
               fallbackImage={fallbackImage}
             />
           ))}

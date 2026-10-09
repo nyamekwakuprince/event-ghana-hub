@@ -25,14 +25,14 @@ function PublicEventsPage() {
   const publicEvents = events.data ?? [];
   const upcomingEvents = publicEvents.filter((event) => !isEventPast(event.sale_cutoff_at));
   const pastEvents = publicEvents.filter((event) => isEventPast(event.sale_cutoff_at)).reverse();
-  const renderCards = (items: typeof publicEvents) => (
+  const renderCards = (items: typeof publicEvents, isPast: boolean) => (
     <div className="org-event-grid">
       {items.map((event) => (
         <PublicEventCard
           key={event.id}
           event={event}
           href={{ to: "/o/$slug/events/$eventSlug", params: { slug, eventSlug: event.slug } }}
-          photoCount={event.photoCount}
+          isPast={isPast}
           fallbackImage={org.logo_url}
         />
       ))}
@@ -57,7 +57,7 @@ function PublicEventsPage() {
               <span className="text-sm text-muted-foreground">{upcomingEvents.length}</span>
             </div>
             {upcomingEvents.length ? (
-              renderCards(upcomingEvents)
+              renderCards(upcomingEvents, false)
             ) : (
               <p className="py-6 text-sm text-muted-foreground">No upcoming events yet.</p>
             )}
@@ -73,7 +73,7 @@ function PublicEventsPage() {
               <span className="text-sm text-muted-foreground">{pastEvents.length}</span>
             </div>
             {pastEvents.length ? (
-              renderCards(pastEvents)
+              renderCards(pastEvents, true)
             ) : (
               <p className="py-6 text-sm text-muted-foreground">No past events yet.</p>
             )}

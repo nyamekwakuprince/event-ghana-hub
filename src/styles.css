@@ -291,22 +291,14 @@
   color: color-mix(in srgb, var(--org-text) 60%, transparent);
 }
 
-.org-public-event-card-accent,
-.org-public-event-card-free {
-  color: var(--org-accent);
-}
-
 .org-public-event-card-photo-count {
   background-color: color-mix(in srgb, var(--org-text) 4%, transparent);
 }
 
-.org-public-event-card-prices {
-  border-color: color-mix(in srgb, var(--org-accent) 20%, transparent);
-  background-color: color-mix(in srgb, var(--org-accent) 6%, transparent);
-}
-
-.org-public-event-card-free {
+.org-public-event-card-cta {
+  border: 1px solid color-mix(in srgb, var(--org-accent) 30%, transparent);
   background-color: color-mix(in srgb, var(--org-accent) 8%, transparent);
+  color: var(--org-accent);
 }
 
 .org-public-event-card-initial {

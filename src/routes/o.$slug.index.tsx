@@ -100,7 +100,7 @@ function PublicHomePage() {
                     to: "/o/$slug/events/$eventSlug",
                     params: { slug, eventSlug: event.slug },
                   }}
-                  photoCount={event.photoCount}
+                  isPast={false}
                   fallbackImage={org.logo_url}
                 />
               ))}
@@ -124,7 +124,7 @@ function PublicHomePage() {
                     to: "/o/$slug/events/$eventSlug",
                     params: { slug, eventSlug: event.slug },
                   }}
-                  photoCount={event.photoCount}
+                  isPast={true}
                   fallbackImage={org.logo_url}
                 />
               ))}

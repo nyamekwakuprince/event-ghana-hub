@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router";
+import { ArrowRight } from "lucide-react";
 
 export type PublicEventCardData = {
   id: string;
@@ -8,7 +9,7 @@ export type PublicEventCardData = {
   image_crop_url: string | null;
   venue: string | null;
   starts_at: string;
-  ticketTiers: { id: string; name: string; price: number }[];
+  ticketTiers: { price: number }[];
 };
 
 type PublicEventCardProps = {
@@ -17,11 +18,11 @@ type PublicEventCardProps = {
     to: "/o/$slug/events/$eventSlug";
     params: { slug: string; eventSlug: string };
   };
-  photoCount: number;
+  isPast: boolean;
   fallbackImage?: string | null;
 };
 
-export function PublicEventCard({ event, href, photoCount, fallbackImage }: PublicEventCardProps) {
+export function PublicEventCard({ event, href, isPast, fallbackImage }: PublicEventCardProps) {
   const bannerImage = event.image_crop_url || event.image_url || fallbackImage;
   const isPaid = event.ticketTiers.some((ticket) => Number(ticket.price) > 0);
 
@@ -53,30 +54,15 @@ export function PublicEventCard({ event, href, photoCount, fallbackImage }: Publ
         <p className="org-public-event-card-muted mt-1 truncate text-sm">
           {event.venue ?? "Venue to be announced"}
         </p>
-        {photoCount > 0 ? (
-          <div className="org-public-event-card-photo-count mt-4 flex items-center justify-between rounded-lg px-3 py-2">
-            <span className="org-public-event-card-muted text-xs font-bold uppercase tracking-wider">
-              Photos
-            </span>
-            <span className="org-public-event-card-accent text-lg font-black">{photoCount}</span>
-          </div>
-        ) : isPaid ? (
-          <div className="org-public-event-card-prices mt-4 rounded-lg border px-3 py-2">
-            <p className="org-public-event-card-accent text-[10px] font-bold uppercase tracking-wider">
-              Ticket prices
-            </p>
-            {event.ticketTiers.map((ticket) => (
-              <div key={ticket.id} className="mt-1 flex items-baseline justify-between gap-3">
-                <span className="org-public-event-card-title truncate text-sm">{ticket.name}</span>
-                <span className="org-public-event-card-accent shrink-0 text-lg font-black">
-                  {formatGHS(ticket.price)}
-                </span>
-              </div>
-            ))}
+        {isPast ? (
+          <div className="org-public-event-card-cta mt-4 flex items-center justify-between rounded-lg px-3 py-2 text-sm font-semibold">
+            <span>View photos</span>
+            <ArrowRight aria-hidden="true" className="size-4" />
           </div>
         ) : event.ticketTiers.length > 0 ? (
-          <div className="org-public-event-card-free mt-4 rounded-lg px-3 py-2 text-sm font-bold uppercase tracking-wider">
-            Free entry
+          <div className="org-public-event-card-cta mt-4 flex items-center justify-between rounded-lg px-3 py-2 text-sm font-semibold">
+            <span>{isPaid ? "Buy tickets" : "Register"}</span>
+            <ArrowRight aria-hidden="true" className="size-4" />
           </div>
         ) : (
           <div className="org-public-event-card-photo-count mt-4 rounded-lg px-3 py-2 text-sm">
@@ -95,8 +81,4 @@ function formatDate(value: string) {
     day: "numeric",
     year: "numeric",
   });
-}
-
-function formatGHS(value: number) {
-  return `GHS ${Number(value).toLocaleString("en-GH", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 }
