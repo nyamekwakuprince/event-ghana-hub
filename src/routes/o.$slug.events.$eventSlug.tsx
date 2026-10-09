@@ -1,9 +1,17 @@
 import { createFileRoute, Link, useNavigate } from "@tanstack/react-router";
 import { queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { CalendarDays, LoaderCircle, MapPin } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { supabase } from "@/integrations/supabase/client";
@@ -149,6 +157,16 @@ function PublicEventDetail() {
   const [submitting, setSubmitting] = useState(false);
   const [reviewing, setReviewing] = useState(false);
   const [paymentTicketCode, setPaymentTicketCode] = useState<string | null>(null);
+  const paidFormRef = useRef<HTMLFormElement>(null);
+
+  function handleReviewOpenChange(open: boolean) {
+    setReviewing(open);
+    if (!open) {
+      requestAnimationFrame(() => {
+        paidFormRef.current?.querySelector<HTMLInputElement>("#paid-name")?.focus();
+      });
+    }
+  }
 
   useEffect(() => {
     if (!tiers.data || tiers.data.length === 0) return;
@@ -348,82 +366,7 @@ function PublicEventDetail() {
           <section className="mt-8 rounded-xl border border-border/60 bg-secondary/40 p-5">
             <h2 className="font-display text-xl font-semibold text-primary">Tickets</h2>
 
-            {reviewing ? (
-              <div className="mt-4 space-y-5">
-                <h3 className="font-display text-lg font-semibold text-primary">
-                  Review your registration
-                </h3>
-                <dl className="grid gap-3 rounded-lg border border-border bg-background p-4 text-sm sm:grid-cols-2">
-                  <div>
-                    <dt className="text-muted-foreground">Name</dt>
-                    <dd className="font-medium">{buyerName}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted-foreground">Email</dt>
-                    <dd className="font-medium">{buyerEmail}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted-foreground">Phone</dt>
-                    <dd className="font-medium">{buyerPhone}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted-foreground">Ticket tier</dt>
-                    <dd className="font-medium">{selectedTier?.name}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted-foreground">Quantity</dt>
-                    <dd className="font-medium">{quantity}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted-foreground">Subtotal</dt>
-                    <dd className="font-medium">GHS {subtotal.toFixed(2)}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted-foreground">Platform fee (7%)</dt>
-                    <dd className="font-medium">GHS {fee.toFixed(2)}</dd>
-                  </div>
-                  <div>
-                    <dt className="text-muted-foreground">Total</dt>
-                    <dd className="font-semibold text-primary">GHS {total.toFixed(2)}</dd>
-                  </div>
-                </dl>
-                {error && (
-                  <p className="text-sm text-destructive" role="alert">
-                    {error}
-                  </p>
-                )}
-                <div className="flex flex-wrap gap-3">
-                  <Button
-                    type="button"
-                    variant="outline"
-                    disabled={submitting || !!paymentTicketCode}
-                    onClick={() => {
-                      setReviewing(false);
-                      setError(null);
-                    }}
-                  >
-                    Edit
-                  </Button>
-                  <Button type="button" disabled={submitting} onClick={() => void onProceedToPayment()}>
-                    {submitting ? (
-                      <>
-                        <LoaderCircle className="animate-spin" aria-hidden="true" />
-                        Preparing payment...
-                      </>
-                    ) : paymentTicketCode ? (
-                      "Retry payment"
-                    ) : (
-                      "Proceed to payment"
-                    )}
-                  </Button>
-                </div>
-                {paymentTicketCode && (
-                  <p className="text-xs text-muted-foreground">
-                    Your ticket has been reserved. Retry payment to continue with this registration.
-                  </p>
-                )}
-              </div>
-            ) : free ? (
+            {free ? (
               <div className="mt-4 space-y-4">
                 <p className="text-2xl font-semibold text-accent">Free</p>
                 <form className="space-y-4" onSubmit={onRegister}>
@@ -538,7 +481,11 @@ function PublicEventDetail() {
                 )}
 
                 {selectedTier && (
-                  <form className="space-y-4 rounded-lg bg-background p-4" onSubmit={onRegister}>
+                  <form
+                    ref={paidFormRef}
+                    className="space-y-4 rounded-lg bg-background p-4"
+                    onSubmit={onRegister}
+                  >
                     <div className="grid gap-4 md:grid-cols-2">
                       <div className="space-y-2">
                         <Label htmlFor="paid-name">Full name</Label>
@@ -615,6 +562,89 @@ function PublicEventDetail() {
           </section>
         )}
       </div>
+      <Dialog open={reviewing} onOpenChange={handleReviewOpenChange}>
+        <DialogContent className="max-h-[90vh] overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>Review your registration</DialogTitle>
+            <DialogDescription>
+              Confirm your ticket details before continuing to payment.
+            </DialogDescription>
+          </DialogHeader>
+          <dl className="grid gap-3 rounded-lg border border-border bg-background p-4 text-sm sm:grid-cols-2">
+            <div>
+              <dt className="text-muted-foreground">Name</dt>
+              <dd className="font-medium">{buyerName}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Email</dt>
+              <dd className="font-medium">{buyerEmail}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Phone</dt>
+              <dd className="font-medium">{buyerPhone}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Ticket tier</dt>
+              <dd className="font-medium">{selectedTier?.name}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Quantity</dt>
+              <dd className="font-medium">{quantity}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Subtotal</dt>
+              <dd className="font-medium">GHS {subtotal.toFixed(2)}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Platform fee (7%)</dt>
+              <dd className="font-medium">GHS {fee.toFixed(2)}</dd>
+            </div>
+            <div>
+              <dt className="text-muted-foreground">Total</dt>
+              <dd className="font-semibold text-primary">GHS {total.toFixed(2)}</dd>
+            </div>
+          </dl>
+          {error && (
+            <p className="text-sm text-destructive" role="alert">
+              {error}
+            </p>
+          )}
+          {paymentTicketCode && (
+            <p className="text-xs text-muted-foreground">
+              Your ticket has been reserved. Retry payment to continue with this registration.
+            </p>
+          )}
+          <DialogFooter>
+            <Button
+              type="button"
+              variant="outline"
+              disabled={submitting || !!paymentTicketCode}
+              onClick={() => {
+                setError(null);
+                handleReviewOpenChange(false);
+              }}
+            >
+              Edit
+            </Button>
+            <Button
+              type="button"
+              disabled={submitting}
+              onClick={() => void onProceedToPayment()}
+            >
+              {submitting ? (
+                <>
+                  <LoaderCircle className="animate-spin" aria-hidden="true" />
+                  Preparing payment...
+                </>
+              ) : paymentTicketCode ? (
+                "Retry payment"
+              ) : (
+                "Proceed to payment"
+              )}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </article>
   );
 }
