@@ -1,4 +1,4 @@
-import { useQuery } from "@tanstack/react-query";
+import { queryOptions, useQuery } from "@tanstack/react-query";
 import type { CSSProperties } from "react";
 import { supabase } from "@/integrations/supabase/client";
 import { useSession } from "@/lib/auth";
@@ -119,9 +119,10 @@ export function useMyOrg() {
 
 export type PublicOrg = Pick<MyOrg, "id" | "name" | "slug" | "bio" | "logo_url" | "brand_palette">;
 
-export function usePublicOrg(slug: string) {
-  return useQuery({
+export function publicOrgQueryOptions(slug: string) {
+  return queryOptions({
     queryKey: ["public-organization", slug],
+    staleTime: 60_000,
     queryFn: async (): Promise<PublicOrg | null> => {
       const { data, error } = await supabase.rpc("get_public_organization", { _slug: slug });
       if (error) throw error;
@@ -137,6 +138,10 @@ export function usePublicOrg(slug: string) {
       };
     },
   });
+}
+
+export function usePublicOrg(slug: string) {
+  return useQuery(publicOrgQueryOptions(slug));
 }
 
 export function useOrgMembers(orgId: string | undefined) {
