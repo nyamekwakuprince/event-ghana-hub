@@ -25,14 +25,38 @@ function PaymentVerificationPage() {
       setFailed(true);
       return;
     }
-    supabase.functions
-      .invoke<{ status: "paid" | "failed"; message?: string; ticketCode?: string }>(
-        "verify-payment",
-        {
-          body: { reference, ticketCode },
-        },
-      )
-      .then(({ data, error }) => {
+    setFailed(false);
+    setMessage("Confirming your payment with Paystack…");
+    async function verifyPayment() {
+      try {
+        const existingTicket = await supabase.functions.invoke<{
+          ticket?: { paymentStatus: string } | null;
+        }>("ticket-confirmation", { body: { ticketCode } });
+        if (!active) return;
+        if (!existingTicket.error && existingTicket.data?.ticket?.paymentStatus === "paid") {
+          setMessage("Payment confirmed. Opening your ticket…");
+          void navigate({
+            to: "/tickets/$ticketCode",
+            params: { ticketCode },
+            replace: true,
+          });
+          return;
+        }
+        if (existingTicket.error) {
+          console.error(
+            "[payment-verify] Could not check the existing ticket before verification",
+            {
+              ticketCode,
+              error: existingTicket.error,
+            },
+          );
+        }
+
+        const { data, error } = await supabase.functions.invoke<{
+          status: "paid" | "failed";
+          message?: string;
+          ticketCode?: string;
+        }>("verify-payment", { body: { reference, ticketCode } });
         if (!active) return;
         if (error) throw error;
         if (data?.status === "paid" && data.ticketCode) {
@@ -48,8 +72,7 @@ function PaymentVerificationPage() {
           data?.message ?? "Payment was not completed. You can return to checkout and try again.",
         );
         setFailed(true);
-      })
-      .catch((cause: unknown) => {
+      } catch (cause: unknown) {
         if (!active) return;
         setMessage(
           cause instanceof Error
@@ -57,7 +80,9 @@ function PaymentVerificationPage() {
             : "We could not verify your payment. Please try again.",
         );
         setFailed(true);
-      });
+      }
+    }
+    void verifyPayment();
     return () => {
       active = false;
     };
@@ -79,13 +104,6 @@ function PaymentVerificationPage() {
               <Link to="/checkout/$ticketCode" params={{ ticketCode }}>
                 Return to checkout
               </Link>
-            </Button>
-          </div>
-        )}
-        {failed && !ticketCode && (
-          <div className="mt-6">
-            <Button variant="outline" asChild>
-              <Link to="/">Return to EventHub</Link>
             </Button>
           </div>
         )}

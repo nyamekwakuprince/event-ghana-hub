@@ -40,28 +40,56 @@ Deno.serve(async (request) => {
 
     const callbackUrl = new URL("/payment/verify", appBaseUrl);
     callbackUrl.searchParams.set("ticketCode", ticketCode);
-    const response = await fetch("https://api.paystack.co/transaction/initialize", {
-      method: "POST",
-      headers: { Authorization: `Bearer ${paystackSecret}`, "Content-Type": "application/json" },
-      body: JSON.stringify({
-        email: order.buyer_email,
-        amount: order.amount_subunits,
-        currency: "GHS",
+    let response: Response;
+    try {
+      response = await fetch("https://api.paystack.co/transaction/initialize", {
+        method: "POST",
+        headers: { Authorization: `Bearer ${paystackSecret}`, "Content-Type": "application/json" },
+        body: JSON.stringify({
+          email: order.buyer_email,
+          amount: order.amount_subunits,
+          currency: "GHS",
+          reference: order.reference,
+          subaccount: order.subaccount_code,
+          transaction_charge: order.fee_subunits,
+          bearer: "account",
+          callback_url: callbackUrl.toString(),
+          metadata: { ticket_code: ticketCode, order_id: order.order_id },
+        }),
+      });
+    } catch (error) {
+      console.error("[initialize-payment] Paystack API request failed", {
         reference: order.reference,
-        subaccount: order.subaccount_code,
-        transaction_charge: order.fee_subunits,
-        bearer: "account",
-        callback_url: callbackUrl.toString(),
-        metadata: { ticket_code: ticketCode, order_id: order.order_id },
-      }),
-    });
-    const result = await response.json();
+        error,
+      });
+      throw error;
+    }
+    let result: {
+      status?: boolean;
+      message?: string;
+      data?: { authorization_url?: string };
+    };
+    try {
+      result = await response.json();
+    } catch (error) {
+      console.error("[initialize-payment] Paystack returned an unreadable response", {
+        reference: order.reference,
+        httpStatus: response.status,
+        error,
+      });
+      throw new Error("Paystack returned an invalid checkout response.");
+    }
     if (
       !response.ok ||
       result.status !== true ||
       typeof result.data?.authorization_url !== "string"
     ) {
-      console.error("[initialize-payment] Paystack initialization failed", result);
+      console.error("[initialize-payment] Paystack returned an error response", {
+        reference: order.reference,
+        httpStatus: response.status,
+        paystackStatus: result.status,
+        message: result.message,
+      });
       throw new Error(
         typeof result.message === "string"
           ? result.message

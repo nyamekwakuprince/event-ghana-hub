@@ -18,6 +18,7 @@ type TicketDetails = TicketPdfData & { organizationSlug: string };
 function TicketConfirmationPage() {
   const { ticketCode } = Route.useParams();
   const [ticket, setTicket] = useState<TicketDetails | null>(null);
+  const [organizationSlug, setOrganizationSlug] = useState<string | null>(null);
   const [loading, setLoading] = useState(true);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [downloading, setDownloading] = useState(false);
@@ -25,11 +26,20 @@ function TicketConfirmationPage() {
   useEffect(() => {
     let active = true;
     supabase.functions
-      .invoke<{ ticket: TicketDetails }>("ticket-confirmation", { body: { ticketCode } })
+      .invoke<{
+        ticket: TicketDetails | null;
+        organizationSlug?: string;
+        message?: string;
+      }>("ticket-confirmation", { body: { ticketCode } })
       .then(({ data, error }) => {
         if (!active) return;
         if (error) throw error;
-        if (!data?.ticket) throw new Error("Ticket details were not returned.");
+        if (!data) throw new Error("Ticket details were not returned.");
+        setOrganizationSlug(data.organizationSlug ?? data.ticket?.organizationSlug ?? null);
+        if (!data.ticket) {
+          setLoadError(data.message ?? "Ticket details could not be loaded.");
+          return;
+        }
         setTicket(data.ticket);
       })
       .catch((error: unknown) => {
@@ -72,9 +82,13 @@ function TicketConfirmationPage() {
           <p className="mt-3 text-muted-foreground">
             {loadError ?? "Ticket details could not be loaded."}
           </p>
-          <Button className="mt-5" variant="outline" asChild>
-            <Link to="/">Back to EventHub</Link>
-          </Button>
+          {organizationSlug && (
+            <Button className="mt-5" variant="outline" asChild>
+              <Link to="/o/$slug" params={{ slug: organizationSlug }}>
+                Back to organizer
+              </Link>
+            </Button>
+          )}
         </div>
       </div>
     );

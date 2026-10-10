@@ -2,6 +2,7 @@ import { createFileRoute, Link } from "@tanstack/react-router";
 import { useEffect, useState } from "react";
 import { Button } from "@/components/ui/button";
 import { supabase } from "@/integrations/supabase/client";
+import { getTicketOrganizationSlug } from "@/lib/ticket-organization";
 
 export const Route = createFileRoute("/checkout/$ticketCode")({ component: CheckoutPage });
 
@@ -10,6 +11,23 @@ function CheckoutPage() {
   const [attempt, setAttempt] = useState(0);
   const [error, setError] = useState<string | null>(null);
   const [initializing, setInitializing] = useState(false);
+  const [organizationSlug, setOrganizationSlug] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    getTicketOrganizationSlug(ticketCode)
+      .then((slug) => {
+        if (active) setOrganizationSlug(slug);
+      })
+      .catch((cause: unknown) => {
+        if (active) {
+          console.error("[checkout] Could not load the organizer home page", cause);
+        }
+      });
+    return () => {
+      active = false;
+    };
+  }, [ticketCode]);
 
   useEffect(() => {
     let active = true;
@@ -53,9 +71,13 @@ function CheckoutPage() {
               Try checkout again
             </Button>
           )}
-          <Button variant="outline" asChild>
-            <Link to="/">Return to EventHub</Link>
-          </Button>
+          {organizationSlug && (
+            <Button variant="outline" asChild>
+              <Link to="/o/$slug" params={{ slug: organizationSlug }}>
+                Return to organizer
+              </Link>
+            </Button>
+          )}
         </div>
       </div>
     </div>

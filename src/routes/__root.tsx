@@ -8,13 +8,50 @@ import {
   Scripts,
   type ErrorComponentProps,
 } from "@tanstack/react-router";
-import { useEffect, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 
 import { Toaster } from "@/components/ui/sonner";
 import appCss from "../styles.css?url";
 import { reportLovableError } from "../lib/lovable-error-reporting";
+import { getTicketOrganizationSlug } from "../lib/ticket-organization";
+
+function getTicketCode(pathname: string, searchStr: string): string | null {
+  const ticketRoute = /^\/(?:tickets|checkout)\/([^/]+)$/.exec(pathname);
+  if (ticketRoute?.[1]) return ticketRoute[1];
+  if (pathname === "/payment/verify") {
+    return new URLSearchParams(searchStr).get("ticketCode");
+  }
+  return null;
+}
+
+function useTicketOrganizationHome() {
+  const router = useRouter();
+  const pathname = router.state.location.pathname;
+  const searchStr = router.state.location.searchStr;
+  const ticketCode = getTicketCode(pathname, searchStr);
+  const [organizationSlug, setOrganizationSlug] = useState<string | null>(null);
+
+  useEffect(() => {
+    let active = true;
+    setOrganizationSlug(null);
+    if (!ticketCode) return;
+    getTicketOrganizationSlug(ticketCode)
+      .then((slug) => {
+        if (active) setOrganizationSlug(slug);
+      })
+      .catch((error: unknown) => {
+        console.error("[root-error] Could not load the organizer home page", error);
+      });
+    return () => {
+      active = false;
+    };
+  }, [ticketCode]);
+
+  return { isTicketError: ticketCode !== null, organizationSlug };
+}
 
 function NotFoundComponent() {
+  const { isTicketError, organizationSlug } = useTicketOrganizationHome();
   return (
     <div className="flex min-h-screen items-center justify-center bg-background px-4">
       <div className="max-w-md text-center">
@@ -24,12 +61,24 @@ function NotFoundComponent() {
           The page you're looking for doesn't exist or has been moved.
         </p>
         <div className="mt-6">
-          <Link
-            to="/"
-            className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
-          >
-            Go home
-          </Link>
+          {!isTicketError ? (
+            <Link
+              to="/"
+              className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+            >
+              Go home
+            </Link>
+          ) : (
+            organizationSlug && (
+              <Link
+                to="/o/$slug"
+                params={{ slug: organizationSlug }}
+                className="inline-flex items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground transition-colors hover:bg-primary/90"
+              >
+                Go to organizer home
+              </Link>
+            )
+          )}
         </div>
       </div>
     </div>
@@ -39,6 +88,7 @@ function NotFoundComponent() {
 function ErrorComponent({ error, reset }: ErrorComponentProps) {
   console.error(error);
   const router = useRouter();
+  const { isTicketError, organizationSlug } = useTicketOrganizationHome();
   useEffect(() => {
     reportLovableError(error, { boundary: "tanstack_root_error_component" });
   }, [error]);
@@ -62,12 +112,23 @@ function ErrorComponent({ error, reset }: ErrorComponentProps) {
           >
             Try again
           </button>
-          <a
-            href="/"
-            className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
-          >
-            Go home
-          </a>
+          {!isTicketError ? (
+            <a
+              href="/"
+              className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
+            >
+              Go home
+            </a>
+          ) : (
+            organizationSlug && (
+              <a
+                href={`/o/${encodeURIComponent(organizationSlug)}`}
+                className="inline-flex items-center justify-center rounded-md border border-input bg-background px-4 py-2 text-sm font-medium text-foreground transition-colors hover:bg-accent"
+              >
+                Go to organizer home
+              </a>
+            )
+          )}
         </div>
       </div>
     </div>

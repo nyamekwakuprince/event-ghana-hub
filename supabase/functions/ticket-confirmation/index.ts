@@ -33,12 +33,6 @@ Deno.serve(async (request) => {
     if (error) throw error;
     if (!ticket)
       return Response.json({ error: "Ticket not found." }, { status: 404, headers: corsHeaders });
-    if (ticket.payment_status !== "free" && ticket.payment_status !== "paid") {
-      return Response.json(
-        { error: "Payment has not been confirmed for this ticket." },
-        { status: 402, headers: corsHeaders },
-      );
-    }
     const event = Array.isArray(ticket.events) ? ticket.events[0] : ticket.events;
     const tier = Array.isArray(ticket.ticket_tiers) ? ticket.ticket_tiers[0] : ticket.ticket_tiers;
     const organization = event
@@ -48,8 +42,19 @@ Deno.serve(async (request) => {
       : null;
     if (!event || !tier || !organization?.slug)
       throw new Error("Ticket event, organization, or tier details are missing.");
+    if (ticket.payment_status !== "free" && ticket.payment_status !== "paid") {
+      return Response.json(
+        {
+          ticket: null,
+          organizationSlug: organization.slug,
+          message: "Payment has not been confirmed for this ticket.",
+        },
+        { headers: corsHeaders },
+      );
+    }
     return Response.json(
       {
+        organizationSlug: organization.slug,
         ticket: {
           ticketCode: ticket.ticket_code,
           buyerName: ticket.buyer_name,
